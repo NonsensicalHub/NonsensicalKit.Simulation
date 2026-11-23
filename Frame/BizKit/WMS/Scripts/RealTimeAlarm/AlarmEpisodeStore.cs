@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Newtonsoft.Json;
 
 namespace Frame.RealTimeAlarm
 {
@@ -30,6 +31,8 @@ namespace Frame.RealTimeAlarm
         private readonly HashSet<string> _present = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _reliable = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _nameScratch = new(16);
+        private readonly List<string> _dropKeys = new(8);
+        private readonly Dictionary<string, HashSet<string>> _agvSubs = new(StringComparer.Ordinal);
 
         public AlarmEpisodeStore(AlarmCategoryCatalog stackerCatalog, AlarmCategoryCatalog lifterCatalog = null)
         {
@@ -104,44 +107,6 @@ namespace Frame.RealTimeAlarm
             return list;
         }
 
-        /// <summary>
-        /// 在线历史表：用当前卡片快照分页（含进行中与未过期的已恢复）。
-        /// </summary>
-        public (List<List<string>> rows, int totalCount) CopyHistoryPage(
-            int page, int pageSize, IReadOnlyList<string> titles)
-        {
-            List<RealTimeAlarmInfo> snapshot = CopySnapshot();
-            int total = snapshot.Count;
-            if (pageSize < 1)
-                pageSize = 1;
-            if (page < 1)
-                page = 1;
-
-            var rows = new List<List<string>> { new List<string>(titles) };
-            int start = (page - 1) * pageSize;
-            for (int i = start; i < start + pageSize && i < total; i++)
-            {
-                RealTimeAlarmInfo info = snapshot[i];
-                string handledAt = !string.IsNullOrEmpty(info.ProcessDateTime)
-                    ? info.ProcessDateTime
-                    : (info.ResolutionDateTime ?? string.Empty);
-                string status = info.Status == 2
-                    ? "已处理"
-                    : (info.DataInterrupted ? "采集中断" : "未处理");
-                rows.Add(new List<string>
-                {
-                    info.Timestamp ?? string.Empty,
-                    handledAt,
-                    info.DeviceID ?? string.Empty,
-                    info.AlarmType ?? string.Empty,
-                    info.AlarmDevice ?? string.Empty,
-                    status
-                });
-            }
-
-            return (rows, total);
-        }
-
         private bool MarkMissingDevices()
         {
             bool changed = false;
@@ -149,6 +114,13 @@ namespace Frame.RealTimeAlarm
             {
                 if (_present.Contains(pair.Key))
                     continue;
+
+                if (pair.Key.StartsWith("AGV", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (ResolveAll(pair.Value, DateTime.Now))
+                        changed = true;
+                    continue;
+                }
 
                 List<AlarmEpisode> episodes = pair.Value.Episodes;
                 for (int i = 0; i < episodes.Count; i++)
@@ -166,6 +138,9 @@ namespace Frame.RealTimeAlarm
 
         private bool ApplyDevice(DeviceSlot slot, MqttAlarmDevicePayload device, DateTime readTime, bool firstSight)
         {
+            if (device.DeviceCode.StartsWith("AGV", StringComparison.OrdinalIgnoreCase))
+                return ApplyAgv(slot, device, readTime, firstSight);
+
             bool changed = false;
             string deviceName = string.IsNullOrEmpty(device.DeviceName) ? device.DeviceCode : device.DeviceName;
             AlarmCategoryCatalog catalog = null;
@@ -257,6 +232,203 @@ namespace Frame.RealTimeAlarm
 
                 episode.DataInterrupted = missing;
                 episode.InvalidateView();
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// AGV 严重告警：一台车的一个大类一张卡，小类写在描述里。
+        /// 明细里没有该大类就结案。Alarm_Active / Alarm_Count 不单独成卡。
+        /// </summary>
+        private bool ApplyAgv(DeviceSlot slot, MqttAlarmDevicePayload device, DateTime readTime, bool firstSight)
+        {
+            bool changed = UpdateDeviceNames(slot, device);
+            string itemsJson = FindPointValue(device, "Alarm_Items");
+            bool empty = string.IsNullOrWhiteSpace(itemsJson)
+                         || string.Equals(itemsJson.Trim(), "[]", StringComparison.Ordinal)
+                         || string.Equals(itemsJson.Trim(), "null", StringComparison.OrdinalIgnoreCase);
+            if (empty)
+            {
+                slot.LastAgvItems = "[]";
+                if (ResolveAll(slot, readTime))
+                    changed = true;
+                return changed;
+            }
+
+            string normalized = itemsJson.Trim();
+            if (string.Equals(slot.LastAgvItems, normalized, StringComparison.Ordinal) && slot.Episodes.Count > 0)
+                return changed;
+
+            if (!TryParseAgvItems(normalized, out List<MqttAgvAlarmItem> items))
+            {
+                slot.LastAgvItems = null;
+                if (MarkInterrupted(slot))
+                    changed = true;
+                return changed;
+            }
+
+            foreach (HashSet<string> set in _agvSubs.Values)
+                set.Clear();
+
+            for (int i = 0; i < slot.Episodes.Count; i++)
+                slot.Episodes[i].FrozenNames.Clear();
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                MqttAgvAlarmItem item = items[i];
+                if (item == null)
+                    continue;
+
+                string mainName = string.IsNullOrEmpty(item.MainName) ? item.MainCode : item.MainName;
+                if (string.IsNullOrEmpty(mainName))
+                    continue;
+
+                string group = string.IsNullOrEmpty(item.MainCode) ? mainName : item.MainCode;
+                string subKey = string.IsNullOrEmpty(item.SubCode) ? (string.IsNullOrEmpty(item.SubName) ? mainName : item.SubName) : item.SubCode;
+                string subName = string.IsNullOrEmpty(item.SubName) ? subKey : item.SubName;
+                DateTime? begin = ParseTime(item.BeginTime);
+                if (!_agvSubs.TryGetValue(group, out HashSet<string> subs))
+                {
+                    subs = new HashSet<string>(StringComparer.Ordinal);
+                    _agvSubs.Add(group, subs);
+                }
+
+                subs.Add(subKey);
+                if (Activate(slot, device.DeviceCode, DeviceNameOf(device), group, mainName, true, subKey, subName,
+                        begin ?? readTime, firstSight && begin == null))
+                    changed = true;
+            }
+
+            List<AlarmEpisode> episodes = slot.Episodes;
+            for (int i = episodes.Count - 1; i >= 0; i--)
+            {
+                AlarmEpisode episode = episodes[i];
+                if (!_agvSubs.TryGetValue(episode.GroupKey, out HashSet<string> subs) || subs.Count == 0)
+                {
+                    Resolve(slot, episode, readTime);
+                    changed = true;
+                    continue;
+                }
+
+                _dropKeys.Clear();
+                foreach (string code in episode.ActivePoints.Keys)
+                {
+                    if (!subs.Contains(code))
+                        _dropKeys.Add(code);
+                }
+
+                if (_dropKeys.Count > 0 && episode.FrozenNames.Count == 0)
+                    episode.FrozenNames.AddRange(episode.ActivePoints.Values);
+
+                for (int k = 0; k < _dropKeys.Count; k++)
+                {
+                    if (episode.ActivePoints.Remove(_dropKeys[k]))
+                        changed = true;
+                }
+
+                if (episode.ActivePoints.Count == 0)
+                {
+                    Resolve(slot, episode, readTime);
+                    changed = true;
+                    continue;
+                }
+
+                if (!episode.DataInterrupted)
+                    continue;
+
+                episode.DataInterrupted = false;
+                episode.InvalidateView();
+                changed = true;
+            }
+
+            slot.LastAgvItems = normalized;
+            return changed;
+        }
+
+        private static string DeviceNameOf(MqttAlarmDevicePayload device)
+        {
+            return string.IsNullOrEmpty(device.DeviceName) ? device.DeviceCode : device.DeviceName;
+        }
+
+        private static bool UpdateDeviceNames(DeviceSlot slot, MqttAlarmDevicePayload device)
+        {
+            bool changed = false;
+            string deviceName = DeviceNameOf(device);
+            List<AlarmEpisode> episodes = slot.Episodes;
+            for (int i = 0; i < episodes.Count; i++)
+            {
+                if (string.Equals(episodes[i].DeviceName, deviceName, StringComparison.Ordinal))
+                    continue;
+                episodes[i].DeviceName = deviceName;
+                episodes[i].InvalidateView();
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        private static string FindPointValue(MqttAlarmDevicePayload device, string pointCode)
+        {
+            List<MqttAlarmPointPayload> points = device.Points;
+            if (points == null)
+                return null;
+
+            for (int i = 0; i < points.Count; i++)
+            {
+                MqttAlarmPointPayload point = points[i];
+                if (point != null && string.Equals(point.PointCode, pointCode, StringComparison.OrdinalIgnoreCase))
+                    return point.Value;
+            }
+
+            return null;
+        }
+
+        private static bool TryParseAgvItems(string json, out List<MqttAgvAlarmItem> items)
+        {
+            items = null;
+            try
+            {
+                if (json.StartsWith("{", StringComparison.Ordinal))
+                {
+                    MqttAgvAlarmItem one = JsonConvert.DeserializeObject<MqttAgvAlarmItem>(json);
+                    items = one == null ? new List<MqttAgvAlarmItem>() : new List<MqttAgvAlarmItem> { one };
+                    return true;
+                }
+
+                items = JsonConvert.DeserializeObject<List<MqttAgvAlarmItem>>(json) ?? new List<MqttAgvAlarmItem>();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool MarkInterrupted(DeviceSlot slot)
+        {
+            bool changed = false;
+            List<AlarmEpisode> episodes = slot.Episodes;
+            for (int i = 0; i < episodes.Count; i++)
+            {
+                if (episodes[i].DataInterrupted)
+                    continue;
+                episodes[i].DataInterrupted = true;
+                episodes[i].InvalidateView();
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        private bool ResolveAll(DeviceSlot slot, DateTime readTime)
+        {
+            bool changed = false;
+            List<AlarmEpisode> episodes = slot.Episodes;
+            for (int i = episodes.Count - 1; i >= 0; i--)
+            {
+                Resolve(slot, episodes[i], readTime);
                 changed = true;
             }
 
@@ -370,6 +542,7 @@ namespace Frame.RealTimeAlarm
         {
             public readonly Dictionary<string, AlarmEpisode> ByGroup = new(StringComparer.Ordinal);
             public readonly List<AlarmEpisode> Episodes = new();
+            public string LastAgvItems;
         }
 
         private sealed class AlarmEpisode

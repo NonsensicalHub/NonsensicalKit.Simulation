@@ -130,6 +130,7 @@ namespace Frame.RealTimeAlarm
             if (shouldRegister)
             {
                 AddHandler<List<RealTimeAlarmInfo>>(RealTimeAlarmInfo.SnapshotHandler, CopySnapshot);
+                // 历史列表在线接口占位，后续替换为真实查询。
                 AddHandler<int, int, (List<List<string>>, int)>(RealTimeAlarmInfo.HistoryListHandler, GetHistoryAlarmList);
             }
             else
@@ -142,13 +143,14 @@ namespace Frame.RealTimeAlarm
         }
 
         /// <summary>
-        /// 在线历史报警分页。当前用 MQTT 卡片快照；后台独立历史接口接入后替换本方法即可。
+        /// 在线历史报警分页占位。目前只返回表头，总条数为 0；接入后台后在此拉取。
+        /// 强制开始启用 MOCK时会导致数据获取异常
         /// </summary>
         private (List<List<string>>, int) GetHistoryAlarmList(int page, int pageSize)
         {
-            if (_store == null)
-                return (new List<List<string>> { new(_historyTitles) }, 0);
-            return _store.CopyHistoryPage(page, pageSize, _historyTitles);
+            var rows = new List<List<string>> { new(_historyTitles) };
+            // TODO: 按 page / pageSize 请求在线历史报警接口，填充 rows 并返回真实 totalCount。
+            return (rows, 0);
         }
 
         private void OnMqttReceived(string topic, string json)

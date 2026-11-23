@@ -19,7 +19,7 @@ namespace CineShot.Compat
                 return;
             UnityEditor.SessionState.SetBool("CineShot.Warn." + id, true);
 #else
-            if (!s_Runtime.Add(id))
+            if (!s_Runtime.Add(id)) 
                 return;
 #endif
             Debug.LogWarning(message);

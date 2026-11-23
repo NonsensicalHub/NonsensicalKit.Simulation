@@ -74,6 +74,7 @@ public class SearchToolOffline : NonsensicalMono
             OriginBatch = src.OriginBatch,
             StockBatch = src.StockBatch,
             WarehouseGridIndex = src.WarehouseGridIndex,
+            HasWarehouseGridIndex = true,
             WarehouseName = string.IsNullOrEmpty(_warehouseName) ? src.WarehouseName : _warehouseName
         };
         return copy;

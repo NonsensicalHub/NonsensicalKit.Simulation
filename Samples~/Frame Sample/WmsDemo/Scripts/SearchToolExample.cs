@@ -1,174 +1,350 @@
-using System.Collections.Generic;
-using System.Linq;
+using Cysharp.Threading.Tasks;
 using Frame.BizKit.WMS;
-using Frame.BizKit.WMS.ZCalendar;
+using Frame.BizKit.WMS.Network;
+using Frame.Core.Config;
 using Frame.Core.UI;
-using Newtonsoft.Json.Linq;
 using NonsensicalKit.Core;
-using NonsensicalKit.Tools;
+using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Frame.Sample.WmsDemo
 {
 /// <summary>
-/// 库存场景示例：初始化搜索类型与详情列配置，处理搜索并在选中结果后刷新详情面板、联动货架高亮。
-/// 对接后端时请在 <see cref="OnSearch"/> / <see cref="OnSelectResult"/> 中替换示例数据与请求逻辑。
-/// 依赖：Frame.BizKit.WMS、Frame.BizKit.WMS.ZCalendar（需 Sample ThirdParty/ZCalendar 或宿主自备）。
+/// 库存场景：订阅 SearchTool 事件。
+/// 在线：通过 <see cref="TwinMaterialSearchRequest"/> 对接物料检索。
+/// 离线：Execute <see cref="SearchToolOffline"/> 的 Handler，不持有本地假数据。
+/// 温度显示 / 高效盘点由 SearchToolFeatureRouter 处理。
 /// </summary>
 public class SearchToolExample : NonsensicalMono
 {
-    [SerializeField] [Tooltip("与 BinData 一致：Row, Column, Level, Depth")]
+    public const string ShowDetailLabelsHandler = "ShowDetailLabelsOnGpuPicking";
+    public const string HideDetailLabelsHandler = "HideDetailLabels";
+
+    private const string TwinPosStatusKey = "twinPosStatus";
+
+    [SerializeField] [Tooltip("与 BinData / WarehouseManager 一致")]
     private string _warehouseName = "StackerWarehouse";
 
-    private readonly Dictionary<string, CargoSlotDetailData> _slotByCode = new();
+    [SerializeField]
+    private TwinMaterialSearchRequest _materialSearchRequest;
+
+    [SerializeField, Tooltip("与 TwinPosStatusRequest 一致：接口坐标是否 1 基")]
+    private bool _oneBasedIndex = true;
+
+    private readonly Dictionary<string, CargoSlotDetailData> _slotByLabel = new();
 
     private void Awake()
     {
+        if (_materialSearchRequest == null)
+            _materialSearchRequest = GetComponent<TwinMaterialSearchRequest>();
+
         Subscribe<string, string>(SearchToolEvent.Search, OnSearch);
         Subscribe<string, string>(SearchToolEvent.SelectResult, OnSelectResult);
-        AddHandler<Int4, bool>("ShowDetailLabelsOnGpuPicking", _warehouseName, ShowDetailLabels);
+        AddHandler<Int4, bool>(ShowDetailLabelsHandler, _warehouseName, ShowDetailLabels);
+        AddHandler<bool>(HideDetailLabelsHandler, _warehouseName, HideDetailLabels);
     }
 
     private void Start()
     {
-        LoadMockSlotsIfEmpty();
-
         Publish(DetailLabelEvent.InitSampleConfig, CargoSlotDetailLabelSchema.CreateDefault());
-        Publish(SearchToolEvent.InitSearchType, new List<SearchInfo>
-        {
-            new SearchInfo { Text = CargoSlotDetailKeys.SlotCode, Type = SearchType.String },
-            new SearchInfo { Text = CargoSlotDetailKeys.InDate, Type = SearchType.DataRange }
-        });
-    }
-
-    private void LoadMockSlotsIfEmpty()
-    {
-        if (_slotByCode.Count > 0)
-            return;
-
-        void Add(CargoSlotDetailData d)
-        {
-            d.WarehouseName = _warehouseName;
-            _slotByCode[d.SlotCode] = d;
-        }
-
-        Add(new CargoSlotDetailData
-        {
-            SlotCode = "01-05-12-0",
-            MaterialCode = "M-1001",
-            MaterialName = "冷冻牛肉",
-            Specification = "20kg/箱",
-            PalletCode = "TP-90001",
-            Amount = "120",
-            Unit = "箱",
-            InDate = "2024-06-01 10:30:00",
-            EffectiveDate = "2025-12-01",
-            QualityStatus = 1,
-            CargoPosition = "1巷 5列 12层",
-            WarehouseGridIndex = new Int4(1, 5, 12, 0)
-        });
-        Add(new CargoSlotDetailData
-        {
-            SlotCode = "01-08-03-0",
-            MaterialCode = "M-2002",
-            MaterialName = "速冻水饺",
-            Specification = "500g/袋",
-            PalletCode = "TP-90002",
-            Amount = "80",
-            Unit = "袋",
-            InDate = "2024-07-15 14:00:00",
-            EffectiveDate = "2025-03-01",
-            QualityStatus = 1,
-            CargoPosition = "1巷 8列 3层",
-            WarehouseGridIndex = new Int4(1, 8, 3, 0)
-        });
-        Add(new CargoSlotDetailData
-        {
-            SlotCode = "02-02-20-0",
-            MaterialCode = "M-3003",
-            MaterialName = "冰淇淋",
-            Specification = "1L/桶",
-            PalletCode = "",
-            Amount = "0",
-            Unit = "桶",
-            InDate = "2024-05-20 09:00:00",
-            EffectiveDate = "",
-            QualityStatus = 0,
-            CargoPosition = "2巷 2列 20层",
-            WarehouseGridIndex = new Int4(2, 2, 20, 0)
-        });
     }
 
     private void OnSearch(string searchTypeLabel, string content)
     {
-        List<string> results = new List<string>();
-        if (searchTypeLabel == CargoSlotDetailKeys.SlotCode)
-        {
-            if (string.IsNullOrEmpty(content))
-            {
-                Publish(SearchToolEvent.GetSearchResults, results);
-                return;
-            }
+        if (searchTypeLabel == "温度显示" || searchTypeLabel == "高效盘点")
+            return;
 
-            foreach (var kv in _slotByCode)
-            {
-                if (kv.Key.Contains(content))
-                    results.Add(kv.Key);
-            }
-        }
-        else if (searchTypeLabel == CargoSlotDetailKeys.InDate)
-        {
-            foreach (var kv in _slotByCode)
-            {
-                if (MatchInboundDate(kv.Value.InDate, content))
-                    results.Add(kv.Key);
-            }
-        }
-
-        Publish(SearchToolEvent.GetSearchResults, results);
+        OnSearchAsync(searchTypeLabel, content).Forget();
     }
 
-    private static bool MatchInboundDate(string inDate, string rangeFromSearch)
+    private async UniTaskVoid OnSearchAsync(string searchTypeLabel, string content)
     {
-        if (string.IsNullOrEmpty(inDate))
+        _slotByLabel.Clear();
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            Publish(SearchToolEvent.GetSearchResults, new List<string>());
+            return;
+        }
+
+        if (TwinDataSource.IsOffline)
+        {
+            PublishOfflineResults(searchTypeLabel, content);
+            return;
+        }
+
+        if (_materialSearchRequest == null)
+        {
+            Debug.LogWarning($"{nameof(SearchToolExample)} 缺少 {nameof(TwinMaterialSearchRequest)}", this);
+            Publish(SearchToolEvent.GetSearchResults, new List<string>());
+            return;
+        }
+
+        TwinMaterialSearchRequestBody body = BuildRequestBody(searchTypeLabel, content);
+        List<TwinMaterialSearchItem> items = await _materialSearchRequest.SearchAsync(body);
+        if (items == null || items.Count == 0)
+        {
+            Publish(SearchToolEvent.GetSearchResults, new List<string>());
+            return;
+        }
+
+        var labels = new List<string>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            TwinMaterialSearchItem item = items[i];
+            if (item == null)
+                continue;
+
+            string label = FormatResultLabel(item, i);
+            if (_slotByLabel.ContainsKey(label))
+                label = $"{label} #{i}";
+
+            CargoSlotDetailData slot = CargoSlotDetailData.FromTwinMaterialSearchItem(item);
+            slot.WarehouseName = _warehouseName;
+            if (TryResolveGridIndex(item, out Int4 grid))
+            {
+                slot.WarehouseGridIndex = grid;
+                slot.HasWarehouseGridIndex = true;
+            }
+
+            _slotByLabel[label] = slot;
+            labels.Add(label);
+        }
+
+        Publish(SearchToolEvent.GetSearchResults, labels);
+    }
+
+    private void PublishOfflineResults(string searchTypeLabel, string content)
+    {
+        List<CargoSlotDetailData> items = Execute<string, string, List<CargoSlotDetailData>>(SearchToolOffline.SearchHandler, searchTypeLabel, content);
+
+        if (items == null || items.Count == 0)
+        {
+            Publish(SearchToolEvent.GetSearchResults, new List<string>());
+            return;
+        }
+
+        var labels = new List<string>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            CargoSlotDetailData slot = items[i];
+            if (slot == null)
+                continue;
+
+            if (string.IsNullOrEmpty(slot.WarehouseName))
+                slot.WarehouseName = _warehouseName;
+
+            string label = FormatResultLabel(slot, i);
+            if (_slotByLabel.ContainsKey(label))
+                label = $"{label} #{i}";
+
+            _slotByLabel[label] = slot;
+            labels.Add(label);
+        }
+
+        Publish(SearchToolEvent.GetSearchResults, labels);
+    }
+
+    private static TwinMaterialSearchRequestBody BuildRequestBody(string searchTypeLabel, string content)
+    {
+        var body = new TwinMaterialSearchRequestBody();
+        content = content?.Trim() ?? "";
+
+        switch (NormalizeSearchTypeLabel(searchTypeLabel))
+        {
+            case TwinMaterialSearchKeys.GoodsName:
+                body.goods_name = content;
+                break;
+            case TwinMaterialSearchKeys.OwnerGoodsId:
+                body.owner_goods_id = content;
+                break;
+            case TwinMaterialSearchKeys.GoodsNo:
+                body.goods_no = content;
+                break;
+            case TwinMaterialSearchKeys.PosName:
+                body.pos_name = content;
+                break;
+            case TwinMaterialSearchKeys.InboundDate:
+                body.inbound_date = ToInboundDate(content);
+                break;
+            case TwinMaterialSearchKeys.SearchText:
+            default:
+                body.search_text = content;
+                break;
+        }
+
+        return body;
+    }
+
+    private static string NormalizeSearchTypeLabel(string label)
+    {
+        if (string.IsNullOrEmpty(label))
+            return TwinMaterialSearchKeys.SearchText;
+
+        switch (label.Trim())
+        {
+            case TwinMaterialSearchKeys.GoodsName:
+                return TwinMaterialSearchKeys.GoodsName;
+            case TwinMaterialSearchKeys.OwnerGoodsId:
+            case TwinMaterialSearchKeys.OwnerGoodsIdAlias:
+                return TwinMaterialSearchKeys.OwnerGoodsId;
+            case TwinMaterialSearchKeys.GoodsNo:
+                return TwinMaterialSearchKeys.GoodsNo;
+            case TwinMaterialSearchKeys.PosName:
+            case TwinMaterialSearchKeys.PosNameAlias:
+            case "货位号/名称":
+                return TwinMaterialSearchKeys.PosName;
+            case TwinMaterialSearchKeys.InboundDate:
+            case TwinMaterialSearchKeys.InboundDateAlias:
+                return TwinMaterialSearchKeys.InboundDate;
+            case TwinMaterialSearchKeys.SearchText:
+            case "综合检索":
+                return TwinMaterialSearchKeys.SearchText;
+            default:
+                return TwinMaterialSearchKeys.SearchText;
+        }
+    }
+
+    private static string ToInboundDate(string content)
+    {
+        if (string.IsNullOrEmpty(content))
+            return "";
+
+        string start = content.Split('+')[0].Trim();
+        if (start.Length >= 10 &&
+            start[4] == '-' && start[7] == '-')
+            return start.Substring(0, 10);
+
+        return start;
+    }
+
+    private static string FormatResultLabel(TwinMaterialSearchItem item, int index)
+    {
+        string pos = !string.IsNullOrEmpty(item.pos_no) ? item.pos_no : (item.pos_name ?? "");
+        string name = item.goods_name ?? "";
+        string label = string.IsNullOrEmpty(name) ? pos : $"{pos} | {name}";
+        if (string.IsNullOrEmpty(label))
+            label = $"#{index}";
+        return label;
+    }
+
+    private static string FormatResultLabel(CargoSlotDetailData slot, int index)
+    {
+        string pos = slot.SlotCode ?? "";
+        string name = slot.MaterialName ?? "";
+        string label = string.IsNullOrEmpty(name) ? pos : $"{pos} | {name}";
+        if (string.IsNullOrEmpty(label))
+            label = $"#{index}";
+        return label;
+    }
+
+    private bool TryResolveGridIndex(TwinMaterialSearchItem item, out Int4 location)
+    {
+        location = default;
+        if (!IOCC.TryGet(TwinPosStatusKey, out List<TwinPosStatusItem> statuses) || statuses == null)
             return false;
-        if (string.IsNullOrEmpty(rangeFromSearch))
-            return true;
 
-        var parts = rangeFromSearch.Split('+');
-        if (parts.Length >= 2)
+        TwinPosStatusItem match = null;
+        for (int i = 0; i < statuses.Count; i++)
         {
-            var start = parts[0].Trim();
-            var end = parts[1].Trim();
-            if (string.IsNullOrEmpty(end))
-                end = start;
-            return string.CompareOrdinal(inDate, start) >= 0 && string.CompareOrdinal(inDate, end) <= 0;
+            TwinPosStatusItem s = statuses[i];
+            if (s == null)
+                continue;
+            if (item.pos_id != 0 && s.pos_id == item.pos_id)
+            {
+                match = s;
+                break;
+            }
+
+            if (!string.IsNullOrEmpty(item.pos_no) && s.pos_no == item.pos_no)
+            {
+                match = s;
+                break;
+            }
         }
 
-        return inDate.Contains(rangeFromSearch);
+        return match != null && TryBuildLocation(match, out location);
     }
 
-    private void OnSelectResult(string _, string selectedSlotCode)
+    private bool TryBuildLocation(TwinPosStatusItem item, out Int4 location)
     {
-        if (string.IsNullOrEmpty(selectedSlotCode) || !_slotByCode.TryGetValue(selectedSlotCode, out var slot))
+        location = default;
+        if (!TryParseIndex(item.layer_no, out int layer) ||
+            !TryParseIndex(item.column_no, out int column) ||
+            !TryParseIndex(item.row_no, out int row) ||
+            !TryParseIndex(item.depth_no, out int depth))
+            return false;
+
+        if (_oneBasedIndex)
+        {
+            layer--;
+            column--;
+            row--;
+            depth--;
+        }
+
+        if (layer < 0 || column < 0 || row < 0 || depth < 0)
+            return false;
+
+        location = new Int4(layer, column, row, depth);
+        return true;
+    }
+
+    private static bool TryParseIndex(string value, out int index)
+    {
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out index);
+    }
+
+    private void OnSelectResult(string _, string selectedLabel)
+    {
+        if (string.IsNullOrEmpty(selectedLabel) || !_slotByLabel.TryGetValue(selectedLabel, out var slot))
             return;
 
         Publish(DetailLabelEvent.ShowDetailLabels, CargoSlotDetailData.ToDetailLabelArray(slot));
-        Execute<Int4, bool>("LocateHighlightBin", slot.WarehouseName, slot.WarehouseGridIndex);
+
+        if (slot.HasWarehouseGridIndex)
+        {
+            Execute<Int4, bool>("LocateHighlightBin", slot.WarehouseName, slot.WarehouseGridIndex);
+            Publish("cameraFocusInt4", slot.WarehouseGridIndex);
+        }
     }
 
     private bool ShowDetailLabels(Int4 arg)
     {
-        if (arg.Equals(Int4.Zero))
+        if (TwinDataSource.IsOffline)
         {
-            Publish(DetailLabelEvent.ShowDetailLabels, new JArray());
+            ShowOffLineDetailLabels();
             return true;
         }
 
-        var result = _slotByCode.ElementAt(UnityEngine.Random.Range(0, _slotByCode.Keys.Count)).Value;
-        if (result == null) return false;
-        Publish(DetailLabelEvent.ShowDetailLabels, CargoSlotDetailData.ToDetailLabelArray(result));
+        TwinPosStatusItem item = Execute<Int4, TwinPosStatusItem>(
+            TwinPosStatusRequest.GetCargoInfoByPosHandler, arg);
+        CargoSlotDetailData detail = CargoSlotDetailData.FromTwinPosStatusItem(item, arg);
+        if (detail == null)
+            return HideDetailLabels();
+
+        detail.WarehouseName = _warehouseName;
+        Publish(DetailLabelEvent.ShowDetailLabels, CargoSlotDetailData.ToDetailLabelArray(detail));
         return true;
+    }
+
+    private bool HideDetailLabels()
+    {
+        Publish(DetailLabelEvent.HideDetailLabels);
+        return true;
+    }
+
+    private void ShowOffLineDetailLabels()
+    {
+        CargoSlotDetailData detail = Execute<CargoSlotDetailData>(SearchToolOffline.RandomDetailHandler);
+        if (detail == null)
+        {
+            HideDetailLabels();
+            return;
+        }
+
+        Publish(DetailLabelEvent.ShowDetailLabels, CargoSlotDetailData.ToDetailLabelArray(detail));
     }
 }
 }

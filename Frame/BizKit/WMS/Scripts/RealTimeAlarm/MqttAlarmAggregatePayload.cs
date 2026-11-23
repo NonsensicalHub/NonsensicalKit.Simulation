@@ -60,4 +60,35 @@ namespace Frame.RealTimeAlarm
         [JsonProperty("DataType")]
         public string DataType;
     }
+
+    /// <summary>
+    /// AGV 严重告警明细。Alarm_Items 的值是这一项的 JSON 数组。
+    /// </summary>
+    [Serializable]
+    public class MqttAgvAlarmItem
+    {
+        [JsonProperty("mainCode")]
+        public string MainCode;
+
+        [JsonProperty("mainName")]
+        public string MainName;
+
+        [JsonProperty("subCode")]
+        public string SubCode;
+
+        [JsonProperty("subName")]
+        public string SubName;
+
+        [JsonProperty("beginTime")]
+        public string BeginTime;
+
+        [JsonProperty("mapCode")]
+        public string MapCode;
+
+        [JsonProperty("xPos")]
+        public string XPos;
+
+        [JsonProperty("yPox")]
+        public string YPox;
+    }
 }
