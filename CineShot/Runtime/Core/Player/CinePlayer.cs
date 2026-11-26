@@ -130,6 +130,8 @@ namespace CineShot.Core
 
             if (m_State != CineState.BlendingOut)
                 return;
+            if (m_Rig == null || !m_Rig.CanBlendToGameCamera)
+                m_BlendRemaining = 0f;
             m_BlendRemaining -= dt;
             float k = m_BlendTotal > 0f ? 1f - Mathf.Clamp01(m_BlendRemaining / m_BlendTotal) : 1f;
             if (m_Rig != null)
@@ -169,6 +171,8 @@ namespace CineShot.Core
 
         void BeginBlend(float seconds, bool keepResume)
         {
+            if (m_Rig == null || !m_Rig.CanBlendToGameCamera)
+                seconds = 0f;
             m_BlendTotal = Mathf.Max(0f, seconds);
             m_BlendRemaining = m_BlendTotal;
             if (!keepResume)

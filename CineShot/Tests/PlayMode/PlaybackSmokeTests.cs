@@ -19,20 +19,14 @@ namespace CineShot.Tests
             Assert.IsTrue(player.Play(null, 0.0));
             Assert.AreEqual(CineState.Playing, player.State);
             Assert.IsTrue(player.Interrupt(0.1f));
-            Assert.AreEqual(CineState.BlendingOut, player.State);
-            float t = 0f;
-            while (player.State == CineState.BlendingOut && t < 1f)
-            {
-                player.Tick(0.05f);
-                t += 0.05f;
-                yield return null;
-            }
+            // 未指定游戏虚拟相机：不做交权混合，立刻可续播
             Assert.AreEqual(CineState.PausedResumable, player.State);
             Assert.IsTrue(player.Resume());
             Assert.AreEqual(CineState.Playing, player.State);
             player.Stop(true);
             Assert.AreEqual(CineState.Idle, player.State);
             Object.Destroy(go);
+            yield return null;
         }
     }
 }

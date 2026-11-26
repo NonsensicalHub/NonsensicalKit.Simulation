@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CineShot.Core;
+using CineShot.Output;
 using UnityEditor;
 using UnityEngine;
 
@@ -41,9 +42,9 @@ namespace CineShot.Editor
         public const string DofBlades = "仅散景：光圈叶片数，影响散景多边形轮廓。";
         public const string DofCoc = "超焦距模式用的弥散圈（米），全画幅常用 0.00003。越小算出的超焦距越远。";
         public const string Rig =
-            "绑定到 CineShotTrack。输出虚拟相机写运镜；游戏虚拟相机打断时交还。";
-        public const string OutputVcam = "运镜位姿写入并在播放时接管主相机。";
-        public const string GameVcam = "打断/结束时从此混合回玩法相机。";
+            "绑定到 CineShotTrack。输出虚拟相机写运镜；游戏虚拟相机可空，打断时交还。";
+        public const string OutputVcam = "运镜位姿写入并在播放时接管主相机。拖带 CinemachineCamera（CM2 为 CinemachineVirtualCamera）的物体即可。";
+        public const string GameVcam = "可空。打断/停止时混回这台相机的位姿。不填则直接交还控制，不做交权混合。不必是 Cinemachine 组件。";
         public const string MinDist = "机位与焦点目标的最小距离，防穿模。";
         public const string Player = "代码调用 Play / Interrupt / Resume / Stop 控制播放、打断、续播、停止。";
         public const string ShotAsset = "库级模板。场景目标在 Timeline 片段上绑，不在这里绑。";
@@ -136,19 +137,68 @@ namespace CineShot.Editor
         {
             serializedObject.Update();
             CineHelp.Prop(CineTips.Rig, serializedObject.FindProperty("m_OutputVcam"), new GUIContent("输出虚拟相机", CineTips.OutputVcam));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_GameVcam"), new GUIContent("游戏虚拟相机", CineTips.GameVcam));
+            CineHelp.Prop(CineTips.GameVcam, serializedObject.FindProperty("m_GameVcam"), new GUIContent("游戏虚拟相机（可选）", CineTips.GameVcam));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_MinTargetDistance"), new GUIContent("与目标最小距离", CineTips.MinDist));
             serializedObject.ApplyModifiedProperties();
 
             var rig = (CineShotRig)target;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("运行时", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("输出适配器", rig.Output != null ? rig.Output.GetType().Name : "无");
+            EditorGUILayout.LabelField("输出适配器", AdapterLabel(rig));
             EditorGUILayout.LabelField("已有位姿", rig.HasPose ? "是" : "否");
+            DrawAdapterHint(rig);
             if (GUILayout.Button("重建输出适配器"))
             {
+                OutputBootstrap.Register();
+                BindCinemachineComponent(serializedObject.FindProperty("m_OutputVcam"));
+                serializedObject.ApplyModifiedProperties();
                 rig.RebuildOutputs();
                 EditorUtility.SetDirty(rig);
+            }
+        }
+
+        static string AdapterLabel(CineShotRig rig)
+        {
+            if (rig.Output == null)
+                return "无";
+            return rig.Output.GetType().Name;
+        }
+
+        static void DrawAdapterHint(CineShotRig rig)
+        {
+            if (rig.Output != null && !(rig.Output is NullCameraOutput))
+                return;
+            if (rig.OutputVcam == null)
+            {
+                EditorGUILayout.HelpBox("先指定输出虚拟相机，再点重建。", MessageType.Info);
+                return;
+            }
+            EditorGUILayout.HelpBox(
+                "输出虚拟相机所在物体上要有 CinemachineCamera（CM3）或 CinemachineVirtualCamera（CM2）。拖物体时 Unity 会先存成 Transform，点重建即可。",
+                MessageType.Warning);
+        }
+
+        static void BindCinemachineComponent(SerializedProperty prop)
+        {
+            if (prop == null)
+                return;
+            var current = prop.objectReferenceValue as Component;
+            if (current == null)
+                return;
+            string typeName = current.GetType().Name;
+            if (typeName == "CinemachineCamera" || typeName == "CinemachineVirtualCamera")
+                return;
+            var comps = current.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+            {
+                if (comps[i] == null)
+                    continue;
+                string name = comps[i].GetType().Name;
+                if (name == "CinemachineCamera" || name == "CinemachineVirtualCamera")
+                {
+                    prop.objectReferenceValue = comps[i];
+                    return;
+                }
             }
         }
     }
