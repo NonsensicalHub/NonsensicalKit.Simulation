@@ -9,6 +9,7 @@ namespace NonsensicalKit.ScriptAnimation
     [Serializable]
     public class RobotArm5WaypointTarget
     {
+        [SceneExposed(false)]
         [Tooltip("场景点位（ScriptAnimPoint）；解析成功时覆盖对应 Waypoint 的坐标")]
         public ExposedReference<ScriptAnimPoint> Target;
     }

@@ -32,7 +32,7 @@
                     },
                     {
                         "displayName":  "ScriptAnimation",
-                        "description":  "Timeline 脚本动画综合演示（含 OpenBox、FilmWrapping 子场景）。导入后可用菜单 Tools/ScriptAnimation 打开。",
+                        "description":  "Timeline 脚本动画综合演示（含总览、OpenBox、FilmWrapping）。总览场景按数字键看单个展区。",
                         "path":  "Samples~/ScriptAnimation"
                     },
                     {

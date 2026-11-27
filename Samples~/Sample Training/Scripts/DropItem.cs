@@ -7,7 +7,8 @@ public class DropItem : MonoBehaviour
 {
     [SerializeField] private TriggerInteractableObject m_object;
     [SerializeField] private string m_itemID;
-    [SerializeField] private int m_itemCount=1;
+    // 库存接入前不使用。旧 InventorySystem 还没兼容新逻辑。
+    // [SerializeField] private int m_itemCount = 1;
 
     private bool _itemExist;
 

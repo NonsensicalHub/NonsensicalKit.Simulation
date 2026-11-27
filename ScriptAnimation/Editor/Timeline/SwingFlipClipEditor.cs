@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "驱动 SwingFlipAnim：摇摆 → 翻转 → 再摇摆 → 翻回。\n" +
                 "运行时使用本 Clip 参数；新增时从组件写入默认值，可再改。\n" +
-                "勾选 AutoSyncDuration 后，「按速度刷新全轨时长」会按序列估算时长。",
+                "勾选 AutoSyncDuration 后，「按速度刷新本轨时长」会按序列估算时长。",
                 MessageType.Info);
 
             if (binding is SwingFlipAnim anim && clipAsset.Data != null)

@@ -27,7 +27,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 modeHint +
                 "360° 为一圈，可填 720° 转两圈。顺时针/逆时针为俯视方向。\n" +
-                "时长请在 ScriptAnim Track 上使用「按速度刷新全轨时长」。",
+                "时长请在 ScriptAnim Track 上使用「按速度刷新本轨时长」。",
                 MessageType.None);
 
             if (binding is PathMoveActor actor && clipAsset.Data != null)
@@ -72,6 +72,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("RotateClip 需要绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         static void DrawCaptureStartYaw(

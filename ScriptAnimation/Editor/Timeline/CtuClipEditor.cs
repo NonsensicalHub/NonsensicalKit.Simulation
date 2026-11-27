@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
-                "时长请在 ScriptAnim Track 上使用「按速度刷新全轨时长」。\n" +
+                "时长请在 ScriptAnim Track 上使用「按速度刷新本轨时长」。\n" +
                 "CTU 机构：车 → 举升 → 旋转 → 夹爪 → 拨爪。\n" +
                 "取货：升降到指定高度 → 旋转对准 → 侧伸 → 拨爪(开→锁) → 收回 → 旋转回正 →（可选）恢复默认高度。\n" +
                 "放货：同上，拨爪改为抬起(锁→开)；显隐切换叠在拨爪旋转时间内，无额外停顿。\n" +
@@ -82,6 +82,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("CtuClip 需要绑定 CtuAnim（继承 PathMoveActor）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static TimelineClip FindTimelineClip(CtuClip asset, out Object binding)

@@ -53,9 +53,9 @@ Runtime/
     OpenBox/      OpenBoxClip
     FilmWrap/     FilmWrapClip
 Editor/       路网按钮、Clip 时长同步、Clip/Track 自定义 Inspector、Demo 菜单、CartonRigConfig 手柄
-Samples~/ScriptAnimation/  独立程序集 NonsensicalKit.ScriptAnimation.Demo（Package Manager 导入）
+  Samples~/ScriptAnimation/  独立程序集 NonsensicalKit.ScriptAnimation.Demo（Package Manager 导入）
   Materials/  统一 Demo 场景生成的材质与网格
-  Scripts/    机械臂 Rig 演示驱动（非 Timeline）
+  Scripts/    示例导览（数字键切换展区）。机械臂由 Timeline 驱动
   OpenBox/、FilmWrapping/  独立演示场景与脚本
 
 
@@ -73,13 +73,13 @@ Samples~/ScriptAnimation/  独立程序集 NonsensicalKit.ScriptAnimation.Demo�
      缠膜       → FilmWrapAnim（挂到已有膜模型根节点；圈数/螺距在组件上配）
        缠膜机演示 → Samples~/ScriptAnimation/FilmWrapping（WrapPath + 喷嘴 + 膜带网格，独立场景）
 4. 新建 Timeline，添加 ScriptMovementTrack / ScriptDedicatedTrack，绑定上述组件
-5. 在轨上添加 Clip，配置参数；Track Inspector 用「按速度刷新全轨时长」
+5. 在轨上添加 Clip，配置参数；Track Inspector 用「按速度刷新本轨时长」
 6. 镜头用官方 Cinemachine Track，与脚本轨同 Timeline 对齐
 
-菜单：
-  Tools → ScriptAnimation → 创建或打开 Demo 场景
-  Tools → ScriptAnimation → 打开 OpenBox 演示场景
-  Tools → ScriptAnimation → 打开缠膜机演示场景
+示例场景在 Samples~/ScriptAnimation（Package Manager 导入 ScriptAnimation）：
+  ScriptAnimationDemo — 总览，播放后按数字键看单个展区
+  OpenBox — 开箱折叠
+  FilmWrapping — 缠膜机喷嘴、膜带和进度条
 
 
 组件 ↔ Clip 绑定
@@ -163,7 +163,7 @@ FilmWrap
   - 用专用 Shader 按分层螺旋上升裁切已有膜模型（每一层先绕 360°，再升高），不改原材质球资源
   - 组件上配置：轴向、顺时针、起始角、自下而上、圈数或每圈上升高度（米）、软边
   - Clip：FromProgress → ToProgress（0=未缠，1=缠满）；可拖拽时长
-  - 机器喷嘴/膜带：Runtime 另有 WrapPath / WrapNozzleDriver / WrapRibbonMesher / WrapProgressController；完整演示见 Samples~/ScriptAnimation/FilmWrapping
+  - 机器喷嘴/膜带：Runtime 另有 WrapPath / WrapNozzleDriver / WrapRibbonMesher / WrapProgressController；完整演示见 Samples~/ScriptAnimation/FilmWrapping。总览场景里的缠膜机不自动播放、也不进 Timeline
 
 
 已知限制与注意
@@ -192,23 +192,29 @@ FilmWrap
 
 Demo 自检
 ---------
-菜单：Tools → ScriptAnimation → 创建或打开 Demo 场景
-生成：Assets/ScriptAnimationDemo/ScriptAnimationDemo.unity（包内 Sample 只读；菜单写入工程 Assets）
-（统一场景；旧 RobotArmRigDemo / RobotArm5RigDemo 已并入，勿再建独立场景）
+场景：Samples~/ScriptAnimation/ScriptAnimationDemo.unity
+导入后在 Assets/NonsensicalSamples/NonsensicalKit.Simulation/ScriptAnimation/ScriptAnimationDemo.unity
 
-打开场景后播放 Timeline / Play Mode，应看到：
-  - Forklift 轨：路网移动 + 取放货 + Teleport 回起点（循环）
-  - ScissorLift 轨：剪叉举升取放
-  - Stacker 轨：货位双轴移动（可并行）
-  - RobotArm 轨：六轴多点位巡航 IK
-  - RobotArm5 轨：五轴多点位巡航 IK
-  - FilmWrap 轨：货物外包膜螺旋上升缠满（约 6 秒）
-  - OpenBox 轨：侧壁成型 → 合底 → 合顶
-  - LatentAgv 轨：Rotate / DirectMove / PathMove / BezierCorner /
-    ThreePointTurn / ReverseUTurn / 平台升降 / Teleport
+PlayableDirector 为循环。进入播放后看画面左下角说明。
+先点 Game 视图，再按 1–9 只看一个展区并从开头播放，0 回到总览。
+选中 ScriptAnimationDirector，打开 Timeline。每组有一条「说明（留空）」，这条轨不用绑定。
 
-独立演示场景（先导入 Sample「ScriptAnimation」，再用菜单打开）：
-  OpenBox/OpenBox.unity — 纸箱折叠交互
-  FilmWrapping/FilmWrapping.unity — 缠膜机喷嘴 + 膜带
+应看到：
+  - 叉车：路网 N0→N4（先转后移，N1 经过时停留）→ 取货 → 放货 → 路网 N4→N2（边走边转）→ 瞬移回 N0
+    货位 / 货叉上的棕色货物是 Activation，货叉货物从停顿中点开始
+  - 潜伏车：旋转、直线、路网、贝塞尔拐弯、三点转向、倒车掉头、平台取放、瞬移
+  - 堆垛机：CellPositionTable 货位移动 + 伸叉，货叉上有货物
+  - 剪叉：ForkliftClip 升降，ScissorLiftSync 折臂，取放带货物
+  - 六轴 / 五轴：专用轨上一条点位巡航 Clip，末端向下；五轴少一根轴
+  - 缠膜：FilmWrapClip 把进度从 0 推到 1
+  - 开箱：侧壁成型 → 合底 → 合顶
+  - 缠膜机：摆在场景里，不自动转、不进 Timeline
+
+货物切换：主 Demo 的叉车货叉货物从停顿中点开始。要对齐 Activation，选中片段后用「将选中片段对齐到货物切换」。
+
+独立演示：
+  OpenBox — 纸箱折叠滑条
+  FilmWrapping — 喷嘴 + 膜带 + 进度条
 
 若物体不动：先查 Track 绑定类型、Exposed Reference 是否已解析、Console 是否有 [ScriptAnim]/[Forklift]/[LatentAgv]/[Stacker]/[RobotArm] Warning。
+中文铭牌需要工程里有黑体或思源黑体。本仓库使用 CineDemo 的 SimHei。

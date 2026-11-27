@@ -45,7 +45,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "A→B 直线移动：不寻路、不旋转。\n" +
                 "端点请绑定 ScriptAnimPoint（也可直接填写世界坐标）。\n" +
-                "时长请在 ScriptAnim Track 上使用「按速度刷新全轨时长」。",
+                "时长请在 ScriptAnim Track 上使用「按速度刷新本轨时长」。",
                 MessageType.None);
 
             if (binding is PathMoveActor actor && clipAsset.Data != null && director != null)
@@ -86,6 +86,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("DirectMoveClip 需要绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static void DrawEndpoint(

@@ -46,7 +46,7 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("自定义偏航角")]
         public float CustomYawDegrees;
 
-        [Tooltip("开启后「按速度刷新全轨时长」会把本 Clip 重置为默认占位帧数；默认关闭以便自由拖拽时长")]
+        [Tooltip("开启后「按速度刷新本轨时长」会把本 Clip 重置为默认占位帧数；默认关闭以便自由拖拽时长")]
         [InspectorLabel("自动同步时长")]
         public bool AutoSyncDuration;
     }

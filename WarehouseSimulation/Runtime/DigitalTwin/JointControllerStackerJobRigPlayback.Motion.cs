@@ -192,17 +192,6 @@ namespace NonsensicalKit.Simulation.WarehouseSimulation.Runtime
             _row = pose.Row;
         }
 
-        private void ResetMotionTracking()
-        {
-            ClearHeldFork();
-        }
-
-        private void ClearHeldFork()
-        {
-            _hasHeldFork = false;
-            _heldForkRaw = 0f;
-        }
-
         private void ComputeCarriageAxisFractions(
             int fromRow,
             int fromLevel,

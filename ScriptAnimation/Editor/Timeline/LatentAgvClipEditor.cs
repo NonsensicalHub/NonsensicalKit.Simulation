@@ -8,6 +8,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     [CustomEditor(typeof(LatentAgvClip))]
     public class LatentAgvClipEditor : UnityEditor.Editor
     {
+        static bool s_showMotion;
+
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -22,15 +24,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             var director = TimelineEditor.inspectedDirector;
 
             EditorGUILayout.Space();
-            EditorGUILayout.HelpBox(
-                "时长请在 ScriptMovementTrack 上使用「按速度刷新全轨时长」。\n" +
-                "须绑定移动点。四高度：空载 / 载货行驶 / 货物放置 / 货物抬起。\n" +
-                "取货：空载→放置(停顿)→抬起→驶到移动点→载货行驶高度。\n" +
-                "放货：载货行驶→转向移动点→抬起→驶到移动点→放置(停顿)→空载。\n" +
-                "放货开场旋转：无前序→瞬间转向；前序 PathMove/DirectMove/Rotate/机动/Teleport→计入旋转；前序取放货→不旋转。\n" +
-                "CargoSwapHoldFrames：到达放置高度时停顿，供货物显隐切换（默认 5 帧@60fps）。\n" +
-                "锁定目标世界旋转：另建 ScriptDedicatedTrack，绑定任意物体上的 WorldRotationLockAnim（Target 指向要锁的节点），铺 Lock Clip 与移动 Clip 重叠。",
-                MessageType.None);
+            s_showMotion = EditorGUILayout.Foldout(s_showMotion, "这段怎么动", true);
+            if (s_showMotion)
+            {
+                EditorGUILayout.HelpBox(
+                    "须绑定移动点。四高度：空载 / 载货行驶 / 货物放置 / 货物抬起。\n" +
+                    "取货：空载 → 放置并停顿 → 抬起 → 驶到移动点 → 载货行驶高度。\n" +
+                    "放货：载货行驶 → 转向移动点 → 抬起 → 驶到移动点 → 放置并停顿 → 空载。\n" +
+                    "放货开场：无前序瞬间转向；前序移动或机动计入旋转；前序取放货不再转向。\n" +
+                    "停顿帧数按当前 Timeline 帧率换算。",
+                    MessageType.None);
+            }
 
             if (binding is LatentAgvAnim anim && clipAsset.Data != null && director != null)
             {
@@ -56,8 +60,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 string lockNote = timelineClip != null &&
                     WorldRotationLockUtility.IsActiveDuringClip(
                         timelineClip, TimelineEditor.inspectedDirector)
-                    ? "开（锁定轨重叠）"
-                    : "关";
+                    ? "\n世界旋转锁定：已有锁定轨与本段重叠"
+                    : "";
 
                 string moveLabel = movePoint != null
                     ? movePoint.name
@@ -67,17 +71,38 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     $"开场: {sourceLabel}\n模式: {DescribeRotate(rotateMode)}\n" +
                     $"动作: 潜伏车 / {(clipAsset.Data.Mode == ForkliftMode.PickUp ? "取货" : "放货")}\n" +
                     $"移动点: {moveLabel}\n" +
-                    $"起点: {homePos}  yaw≈{homeRot.eulerAngles.y:F1}°\n" +
-                    $"世界旋转锁定: {lockNote}\n" +
+                    $"起点: {homePos}  yaw≈{homeRot.eulerAngles.y:F1}°{lockNote}\n" +
                     $"估算时长: {(est > 0f ? est.ToString("F3") : "-")} s\n" +
                     $"移动 {clipAsset.Data.MoveSpeed:F2} m/s  平台 {clipAsset.Data.PlatformSpeed:F2} m/s  " +
                     $"转向 {clipAsset.Data.RotateSpeed:F0} °/s",
                     msgType);
+
+                string swap = CargoSwapMarkerSync.Describe(timelineClip);
+                if (!string.IsNullOrEmpty(swap))
+                    EditorGUILayout.HelpBox(swap, MessageType.None);
             }
             else if (timelineClip != null && binding is ScriptAnimActor)
             {
                 EditorGUILayout.HelpBox("LatentAgvClip 需要绑定 LatentAgvAnim（继承 PathMoveActor）。", MessageType.Warning);
             }
+
+            if (timelineClip != null)
+            {
+                EditorGUILayout.Space();
+                EditorGUILayout.HelpBox(
+                    "先点 Inspector 右上角的锁，锁住这段取放。再在 Timeline 选中货物的显隐片段，然后点下面的按钮。",
+                    MessageType.None);
+                if (GUILayout.Button("把选中的显隐片段对齐到本次货物切换") &&
+                    !CargoSwapAlign.AlignSelectedToSource(timelineClip))
+                {
+                    EditorUtility.DisplayDialog(
+                        "无法对齐",
+                        "请先选中要挪动的显隐片段。取放片段自己不会被移动。这段还需要有货物切换停顿。",
+                        "确定");
+                }
+            }
+
+            ScriptAnimClipGui.DrawDurationAlign(timelineClip, binding, director);
         }
 
         private static string DescribeRotate(ForkliftRotateMode mode)
@@ -131,9 +156,15 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 options.highlightColor = latent.Data.Mode == ForkliftMode.PickUp
                     ? s_pickUpColor
                     : s_putDownColor;
+                CargoSwapMarkerSync.RequestSync(clip.GetParentTrack()?.timelineAsset);
             }
 
             return options;
+        }
+
+        public override void DrawBackground(TimelineClip clip, ClipBackgroundRegion region)
+        {
+            CargoSwapMarkerSync.DrawBand(clip, region);
         }
 
         public override void OnClipChanged(TimelineClip clip)
@@ -141,9 +172,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             if (clip?.asset is not LatentAgvClip latentClip || latentClip.Data == null)
                 return;
             if (!latentClip.Data.AutoSyncDuration)
+            {
+                CargoSwapMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
                 return;
+            }
 
             ClipDurationSync.TryAutoSyncTrack(clip);
+            CargoSwapMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
         }
     }
 }

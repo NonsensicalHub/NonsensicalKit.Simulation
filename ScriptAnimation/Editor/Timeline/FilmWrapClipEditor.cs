@@ -25,7 +25,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 "驱动 FilmWrapAnim：按分层螺旋上升裁切已有膜模型（先绕一圈，再升高）。\n" +
                 "圈数 / 每圈上升高度在 FilmWrapAnim 上配置；Clip 只插值 0~1 进度。\n" +
                 "默认可在 Timeline 上自由拖拽时长；勾选 AutoSyncDuration 后，" +
-                "「按速度刷新全轨时长」会设为 DurationSeconds。",
+                "「按速度刷新本轨时长」会设为 DurationSeconds。",
                 MessageType.Info);
 
             if (binding is FilmWrapAnim wrap && clipAsset.Data != null)

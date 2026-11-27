@@ -8,6 +8,7 @@ namespace NonsensicalKit.ScriptAnimation
     public class CtuClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
     {
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("可放货点（ScriptAnimPoint；经 PlayableDirector ExposedReference 绑定）")]
         public ExposedReference<ScriptAnimPoint> Station;
 

@@ -5,9 +5,10 @@ using UnityEngine.Timeline;
 namespace NonsensicalKit.ScriptAnimation
 {
     [System.Serializable]
-    public class LatentAgvClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
+    public class LatentAgvClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable, ICargoSwapSource
     {
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("移动点（ScriptAnimPoint；经 PlayableDirector ExposedReference 绑定）")]
         public ExposedReference<ScriptAnimPoint> MovePoint;
 
@@ -49,7 +50,36 @@ namespace NonsensicalKit.ScriptAnimation
                 out _);
 
             return LatentAgvSampler.EstimateDuration(
-                anim, Data, movePoint, homePos, homeRot, rotateMode);
+                anim, Data, movePoint, homePos, homeRot, rotateMode,
+                TeleportSampler.ResolveFrameRate(context.TimelineClip));
+        }
+
+        public bool TryGetCargoSwapWindow(in DurationResolveContext context, out CargoSwapWindow window)
+        {
+            window = default;
+            var anim = context.TrackBinding as LatentAgvAnim;
+            if (anim == null || Data == null)
+                return false;
+
+            Transform movePoint = null;
+            if (context.Resolver != null)
+                movePoint = ScriptAnimPointUtility.AsTransform(
+                    ScriptAnimPointUtility.Resolve(MovePoint, context.Resolver));
+
+            ScriptAnimHomeResolver.Resolve(
+                context.TimelineClip,
+                this,
+                anim,
+                context.Resolver,
+                out Vector3 homePos,
+                out Quaternion homeRot,
+                out ForkliftRotateMode rotateMode,
+                out _);
+
+            return LatentAgvSampler.TryGetCargoSwapWindow(
+                anim, Data, movePoint, homePos, homeRot, rotateMode,
+                TeleportSampler.ResolveFrameRate(context.TimelineClip),
+                out window);
         }
 
         /// <summary>

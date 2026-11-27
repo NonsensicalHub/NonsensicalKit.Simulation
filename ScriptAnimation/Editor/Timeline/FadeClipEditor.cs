@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "驱动 FadeAnim：批量改自身与子节点 Renderer 的颜色 alpha。\n" +
                 "默认可在 Timeline 上自由拖拽时长；勾选 AutoSyncDuration 后，" +
-                "「按速度刷新全轨时长」会设为 DurationSeconds。\n" +
+                "「按速度刷新本轨时长」会设为 DurationSeconds。\n" +
                 "材质需为 Transparent/Fade；否则改 alpha 可能看不见。",
                 MessageType.Info);
 

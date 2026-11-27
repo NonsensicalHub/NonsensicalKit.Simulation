@@ -12,6 +12,7 @@ namespace NonsensicalKit.ScriptAnimation
     public class TeleportClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
     {
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("瞬移目标节点；也可在 Data 中改用世界坐标")]
         public ExposedReference<PathNode> TargetNode;
 

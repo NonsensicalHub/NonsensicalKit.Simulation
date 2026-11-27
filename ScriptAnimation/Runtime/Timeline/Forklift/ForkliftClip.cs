@@ -5,9 +5,10 @@ using UnityEngine.Timeline;
 namespace NonsensicalKit.ScriptAnimation
 {
     [System.Serializable]
-    public class ForkliftClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
+    public class ForkliftClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable, ICargoSwapSource
     {
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("可放货点（ScriptAnimPoint；经 PlayableDirector ExposedReference 绑定）")]
         public ExposedReference<ScriptAnimPoint> Station;
 
@@ -49,7 +50,36 @@ namespace NonsensicalKit.ScriptAnimation
                 out _);
 
             return ForkliftSampler.EstimateDuration(
-                anim, Data, station, homePos, homeRot, rotateMode);
+                anim, Data, station, homePos, homeRot, rotateMode,
+                TeleportSampler.ResolveFrameRate(context.TimelineClip));
+        }
+
+        public bool TryGetCargoSwapWindow(in DurationResolveContext context, out CargoSwapWindow window)
+        {
+            window = default;
+            var anim = context.TrackBinding as ForkliftAnim;
+            if (anim == null || Data == null)
+                return false;
+
+            Transform station = null;
+            if (context.Resolver != null)
+                station = ScriptAnimPointUtility.AsTransform(
+                    ScriptAnimPointUtility.Resolve(Station, context.Resolver));
+
+            ScriptAnimHomeResolver.Resolve(
+                context.TimelineClip,
+                this,
+                anim,
+                context.Resolver,
+                out Vector3 homePos,
+                out Quaternion homeRot,
+                out ForkliftRotateMode rotateMode,
+                out _);
+
+            return ForkliftSampler.TryGetCargoSwapWindow(
+                anim, Data, station, homePos, homeRot, rotateMode,
+                TeleportSampler.ResolveFrameRate(context.TimelineClip),
+                out window);
         }
 
         /// <summary>

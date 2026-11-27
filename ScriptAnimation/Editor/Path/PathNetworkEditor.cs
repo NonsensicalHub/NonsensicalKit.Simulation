@@ -6,7 +6,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     [CustomEditor(typeof(PathNetwork))]
     public class PathNetworkEditor : UnityEditor.Editor
     {
-        private static readonly string[] BasicPropertyNames =
+        static bool s_showGenerate;
+        static bool s_showGizmos;
+
+        static readonly string[] GeneratePropertyNames =
         {
             "m_nodes",
             "m_autoCollectFromChildren",
@@ -16,6 +19,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             "m_maxCorridorLength",
             "m_orthogonalTolerance",
             "m_corridorClearance",
+        };
+
+        static readonly string[] GizmoPropertyNames =
+        {
             "m_showNodeGizmos",
             "m_showNodeLabels",
             "m_gizmoColor",
@@ -25,27 +32,50 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
         public override void OnInspectorGUI()
         {
-            serializedObject.Update();
-
             var network = (PathNetwork)target;
             EditorGUILayout.HelpBox(
-                "节点管理、连边、排序命名请在「路网图」窗口中进行；单节点连线与路径编辑请在 PathNode 面板中操作。",
-                MessageType.Info);
+                "先收集子节点，再按邻近自动连边。改线、插入节点和命名在路网图里做。",
+                MessageType.None);
 
-            for (int i = 0; i < BasicPropertyNames.Length; i++)
+            if (GUILayout.Button("收集子节点", GUILayout.Height(24f)))
+                PathNetworkEditActions.CollectNodes(network);
+            if (GUILayout.Button("按邻近自动连边", GUILayout.Height(24f)))
+                PathNetworkEditActions.AutoLinkNeighbors(network);
+            if (GUILayout.Button("打开路网图", GUILayout.Height(28f)))
+                PathNetworkGraphWindow.Open(network);
+
+            serializedObject.Update();
+            bool refreshCache = false;
+            s_showGenerate = EditorGUILayout.Foldout(s_showGenerate, "生成参数", true);
+            if (s_showGenerate)
             {
-                var prop = serializedObject.FindProperty(BasicPropertyNames[i]);
-                if (prop != null)
-                    EditorGUILayout.PropertyField(prop, true);
+                EditorGUI.indentLevel++;
+                DrawProperties(GeneratePropertyNames);
+                refreshCache = GUILayout.Button("刷新扩展缓存");
+                EditorGUI.indentLevel--;
+            }
+
+            s_showGizmos = EditorGUILayout.Foldout(s_showGizmos, "场景显示", true);
+            if (s_showGizmos)
+            {
+                EditorGUI.indentLevel++;
+                DrawProperties(GizmoPropertyNames);
+                EditorGUI.indentLevel--;
             }
 
             serializedObject.ApplyModifiedProperties();
-
-            EditorGUILayout.Space();
-            if (GUILayout.Button("刷新扩展缓存", GUILayout.Height(22f)))
+            if (refreshCache)
                 network.BindNodesNetwork();
-            if (GUILayout.Button("打开路网图", GUILayout.Height(28f)))
-                PathNetworkGraphWindow.Open(network);
+        }
+
+        void DrawProperties(string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                SerializedProperty property = serializedObject.FindProperty(names[i]);
+                if (property != null)
+                    EditorGUILayout.PropertyField(property, true);
+            }
         }
     }
 }

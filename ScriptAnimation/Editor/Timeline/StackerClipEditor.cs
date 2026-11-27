@@ -81,6 +81,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("StackerClip 需要绑定 StackerAnim。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static StackerSampler.TimelineStartFallback ResolvePreviousEnd(

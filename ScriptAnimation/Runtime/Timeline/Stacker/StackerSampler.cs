@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NonsensicalKit.Core;
 using UnityEngine;
 using UnityEngine.Timeline;
@@ -195,6 +196,43 @@ namespace NonsensicalKit.ScriptAnimation
             }
 
             public static TimelineStartFallback None => default;
+        }
+
+        /// <summary>按双轴梯形进度采样世界轨迹，不改动物体。</summary>
+        public static bool TryAppendPreviewPath(
+            StackerAnim anim,
+            StackerClipData data,
+            Vector3 startWorld,
+            Vector3 endWorld,
+            List<Vector3> points,
+            int steps = 24)
+        {
+            if (anim == null || data == null || points == null)
+                return false;
+
+            steps = Mathf.Max(2, steps);
+            MotionPlans plans = BuildPlans(anim, data, startWorld, endWorld);
+            int before = points.Count;
+            float travelStart = SignedAxisUtil.GetComponent(startWorld, anim.TravelDirection);
+            float travelEnd = SignedAxisUtil.GetComponent(endWorld, anim.TravelDirection);
+            float liftStart = SignedAxisUtil.GetComponent(startWorld, anim.LiftDirection);
+            float liftEnd = SignedAxisUtil.GetComponent(endWorld, anim.LiftDirection);
+
+            for (int i = 0; i <= steps; i++)
+            {
+                float time = plans.Duration * (i / (float)steps);
+                float uTravel = AxisMotionProfile.ProgressAt(plans.Travel, time);
+                float uLift = AxisMotionProfile.ProgressAt(plans.Lift, time);
+                Vector3 slot = startWorld;
+                slot = SignedAxisUtil.WithComponent(
+                    slot, anim.TravelDirection, Mathf.Lerp(travelStart, travelEnd, uTravel));
+                slot = SignedAxisUtil.WithComponent(
+                    slot, anim.LiftDirection, Mathf.Lerp(liftStart, liftEnd, uLift));
+                if (points.Count == 0 || (points[points.Count - 1] - slot).sqrMagnitude > 1e-8f)
+                    points.Add(slot);
+            }
+
+            return points.Count > before;
         }
 
         public static string FormatCell(Int4 cell) =>

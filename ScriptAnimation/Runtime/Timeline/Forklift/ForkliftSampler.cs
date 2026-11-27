@@ -31,12 +31,47 @@ namespace NonsensicalKit.ScriptAnimation
             Transform station,
             Vector3 homePos,
             Quaternion homeRot,
-            ForkliftRotateMode rotateMode = ForkliftRotateMode.Timed)
+            ForkliftRotateMode rotateMode = ForkliftRotateMode.Timed,
+            float frameRate = 60f)
         {
             if (anim == null || data == null || station == null)
                 return -1f;
 
-            return BuildPhases(anim, data, station, homePos, homeRot, rotateMode).Total;
+            return BuildPhases(anim, data, station, homePos, homeRot, rotateMode, frameRate).Total;
+        }
+
+        public static bool TryGetCargoSwapWindow(
+            ForkliftAnim anim,
+            ForkliftClipData data,
+            Transform station,
+            Vector3 homePos,
+            Quaternion homeRot,
+            ForkliftRotateMode rotateMode,
+            float frameRate,
+            out CargoSwapWindow window)
+        {
+            window = default;
+            if (anim == null || data == null || station == null)
+                return false;
+
+            PhaseTimes phases = BuildPhases(
+                anim, data, station, homePos, homeRot, rotateMode, frameRate);
+            bool pickUp = data.Mode == ForkliftMode.PickUp;
+            float hold = pickUp ? phases.HoldBeforeLift : phases.HoldBeforeLeave;
+            if (hold <= 1e-5f || phases.Total <= 1e-5f)
+                return false;
+
+            float localStart = phases.Rotate + phases.PreFork + phases.Forward;
+            if (!pickUp)
+                localStart += phases.HoldBeforeLift + phases.ActionFork;
+
+            window = new CargoSwapWindow
+            {
+                LocalStart = localStart,
+                Duration = hold,
+                ContentDuration = phases.Total
+            };
+            return true;
         }
 
         public static void Sample(
@@ -46,12 +81,14 @@ namespace NonsensicalKit.ScriptAnimation
             Vector3 homePos,
             Quaternion homeRot,
             ForkliftRotateMode rotateMode,
-            float normalizedTime)
+            float normalizedTime,
+            float frameRate = 60f)
         {
             if (anim == null || data == null || station == null)
                 return;
 
-            PhaseTimes phases = BuildPhases(anim, data, station, homePos, homeRot, rotateMode);
+            PhaseTimes phases = BuildPhases(
+                anim, data, station, homePos, homeRot, rotateMode, frameRate);
             float total = Mathf.Max(0.01f, phases.Total);
             float elapsed = Mathf.Clamp01(normalizedTime) * total;
 
@@ -157,7 +194,8 @@ namespace NonsensicalKit.ScriptAnimation
             Transform station,
             Vector3 homePos,
             Quaternion homeRot,
-            ForkliftRotateMode rotateMode)
+            ForkliftRotateMode rotateMode,
+            float frameRate)
         {
             float moveSpeed = DurationUtility.SafeSpeed(data.MoveSpeed);
             float forkSpeed = DurationUtility.SafeSpeed(data.ForkSpeed);
@@ -180,7 +218,7 @@ namespace NonsensicalKit.ScriptAnimation
             ResolveForkHeights(data, out float startH, out float endH, out float preH, out float actionH);
 
             bool pickUp = data.Mode == ForkliftMode.PickUp;
-            float hold = DurationUtility.TimeForFrames(data.CargoSwapHoldFrames);
+            float hold = DurationUtility.TimeForFrames(data.CargoSwapHoldFrames, frameRate);
 
             return new PhaseTimes
             {
@@ -210,6 +248,23 @@ namespace NonsensicalKit.ScriptAnimation
             endH = pickUp ? data.ForkLoadedTravelHeight : data.ForkEmptyHeight;
             preH = pickUp ? data.ForkPlaceHeight : data.ForkLiftHeight;
             actionH = pickUp ? data.ForkLiftHeight : data.ForkPlaceHeight;
+        }
+
+        /// <summary>车体往返段：开场位置到插入停靠点（返回时沿同一段驶回）。</summary>
+        public static bool TryGetTravelSegment(
+            ForkliftAnim anim,
+            ForkliftClipData data,
+            Transform station,
+            Vector3 homePos,
+            out Vector3 approach)
+        {
+            approach = homePos;
+            if (anim == null || data == null || station == null)
+                return false;
+
+            Vector3 stationPos = station.position + data.DestinationOffset;
+            approach = ResolveApproach(anim, homePos, stationPos, GetApproach(anim, data));
+            return true;
         }
 
         private static float GetApproach(ForkliftAnim anim, ForkliftClipData data)

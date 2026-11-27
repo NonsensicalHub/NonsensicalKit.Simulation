@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "驱动 SequentialPositionAnim：路点间隔/控制对象均在组件上配置。\n" +
                 "Clip 播放中显示，播放前结束后隐藏。\n" +
-                "勾选 AutoSyncDuration 后，「按速度刷新全轨时长」会按组件间隔总和估算时长。",
+                "勾选 AutoSyncDuration 后，「按速度刷新本轨时长」会按组件间隔总和估算时长。",
                 MessageType.Info);
 
             if (binding is SequentialPositionAnim anim)

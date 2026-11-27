@@ -408,7 +408,6 @@ namespace NonsensicalKit.Simulation.WarehouseSimulation.Runtime
             _storageColumn = _railColumn;
             _level = 0;
             _row = 0;
-            ClearHeldFork();
             CalibrateJointInitialValues();
             // 回原点停在巷道中心收回位，不要 Absolute 伸到左列货位。
             SnapRetractedCarriage(0, 0);

@@ -1,0 +1,321 @@
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using NonsensicalKit.ScriptAnimation;
+
+namespace NonsensicalKit.ScriptAnimation.Tests
+{
+    public class MotionCalculationTests
+    {
+        readonly List<UnityEngine.Object> _owned = new List<UnityEngine.Object>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = _owned.Count - 1; i >= 0; i--)
+            {
+                if (_owned[i] != null)
+                    UnityEngine.Object.DestroyImmediate(_owned[i]);
+            }
+
+            _owned.Clear();
+        }
+
+        [Test]
+        public void Polyline_LengthAndSampleIncludeHeight()
+        {
+            var points = new List<Vector3>
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(0f, 6f, 8f)
+            };
+            var accum = new List<float>();
+
+            Assert.AreEqual(10f, PathQuery.GetPolylineLength(points), 1e-4f);
+            PathQuery.BuildAccum(points, accum, out float total);
+            Assert.AreEqual(10f, total, 1e-4f);
+
+            Vector3 mid = PathQuery.SampleByNormalized(points, accum, total, 0.5f);
+            Assert.AreEqual(0f, mid.x, 1e-4f);
+            Assert.AreEqual(3f, mid.y, 1e-4f);
+            Assert.AreEqual(4f, mid.z, 1e-4f);
+        }
+
+        [Test]
+        public void Path_UsesThreeDimensionalDistance()
+        {
+            PathNetwork network = CreateNetwork();
+            PathNode start = CreateNode(network.transform, "A", new Vector3(0f, 0f, 0f));
+            PathNode goal = CreateNode(network.transform, "B", new Vector3(0f, 3f, 4f));
+            start.Connect(goal);
+            network.CollectNodesFromChildren();
+
+            var points = new List<Vector3>();
+            Assert.IsTrue(network.TryBuildWorldPoints(start, goal, points));
+            Assert.AreEqual(5f, PathQuery.GetPolylineLength(points), 1e-4f);
+        }
+
+        [Test]
+        public void OneWayEdges_AreNotTraversableBackward()
+        {
+            PathNetwork network = CreateNetwork();
+            PathNode a = CreateNode(network.transform, "A", new Vector3(0f, 0f, 0f));
+            PathNode b = CreateNode(network.transform, "B", new Vector3(1f, 0f, 0f));
+            PathNode c = CreateNode(network.transform, "C", new Vector3(2f, 0f, 0f));
+            a.Connect(b, bidirectional: false);
+            b.Connect(c, bidirectional: false);
+            network.CollectNodesFromChildren();
+
+            var forward = new List<PathNode>();
+            Assert.IsTrue(network.TryFindPath(a, c, forward));
+            CollectionAssert.AreEqual(new[] { a, b, c }, forward);
+
+            var backward = new List<PathNode>();
+            Assert.IsFalse(network.TryFindPath(c, a, backward));
+            Assert.AreEqual(0, backward.Count);
+        }
+
+        [Test]
+        public void ClipProgress_AppliesSpeedAndClipIn()
+        {
+            Assert.AreEqual(0.5f, ScriptAnimMixerBase.ClipNormalizedTime(2d, 4d, 1d, 0d), 1e-4f);
+            Assert.AreEqual(1f, ScriptAnimMixerBase.ClipNormalizedTime(2d, 4d, 2d, 0d), 1e-4f);
+            Assert.AreEqual(0.25f, ScriptAnimMixerBase.ClipNormalizedTime(0d, 4d, 1d, 1d), 1e-4f);
+            Assert.AreEqual(1f, ScriptAnimMixerBase.ClipNormalizedTime(3d, 4d, 1d, 1d), 1e-4f);
+        }
+
+        [Test]
+        public void ShortSegmentsWithPause_ReachTheEnd()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("ShortSeg");
+            var points = new List<Vector3>(21);
+            for (int i = 0; i <= 20; i++)
+                points.Add(new Vector3(0f, 0f, i * 0.01f));
+
+            var pauses = new List<float>(points.Count);
+            for (int i = 0; i < points.Count; i++)
+                pauses.Add(0f);
+            pauses[10] = 0.5f;
+
+            var accum = new List<float>(points.Count);
+            PathQuery.BuildAccum(points, accum, out float total);
+            var data = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                MoveMode = PathMoveMode.MoveOnly
+            };
+
+            PathMoveSampler.Sample(
+                actor, data, points, accum, total, 1f, Quaternion.identity, pauses);
+
+            Assert.AreEqual(points[points.Count - 1].z, actor.transform.position.z, 1e-3f);
+        }
+
+        [Test]
+        public void TurnPause_AddsDurationOnlyWhenAngleExceedsThreshold()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("Rail");
+            PathMoveClipData data = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                MoveMode = PathMoveMode.FaceWhileMove,
+                RotateSpeed = 90f
+            };
+
+            float straight = Estimate(actor, data, false);
+            float corner = Estimate(actor, data, true);
+
+            Assert.AreEqual(2f, straight, 1e-3f);
+            Assert.AreEqual(3.5f, corner, 1e-3f);
+            Assert.AreEqual(1.5f, corner - straight, 1e-3f);
+        }
+
+        [Test]
+        public void Forklift_CargoWindowSitsOnTheHold()
+        {
+            ForkliftAnim anim = CreateActor<ForkliftAnim>("Forklift");
+            Transform station = CreatePoint("Station", new Vector3(0f, 0f, 5f));
+            var data = new ForkliftClipData
+            {
+                Mode = ForkliftMode.PickUp,
+                MoveSpeed = 1.5f,
+                ForkSpeed = 0.8f,
+                RotateSpeed = 90f,
+                ApproachDistance = 1.2f,
+                ForkEmptyHeight = 0.15f,
+                ForkLoadedTravelHeight = 0.15f,
+                ForkPlaceHeight = 0f,
+                ForkLiftHeight = 0.5f,
+                CargoSwapHoldFrames = 5
+            };
+
+            Assert.IsTrue(ForkliftSampler.TryGetCargoSwapWindow(
+                anim, data, station, Vector3.zero, Quaternion.identity,
+                ForkliftRotateMode.Skip, 60f, out CargoSwapWindow pickUp));
+
+            float pre = DurationUtility.TimeForDistance(0.15f, 0.8f);
+            float travel = DurationUtility.TimeForDistance(3.8f, 1.5f);
+            float hold = DurationUtility.TimeForFrames(5, 60f);
+            float action = DurationUtility.TimeForDistance(0.5f, 0.8f);
+            float post = DurationUtility.TimeForDistance(0.35f, 0.8f);
+            float content = pre + travel + hold + action + travel + post;
+
+            Assert.AreEqual(pre + travel, pickUp.LocalStart, 1e-3f);
+            Assert.AreEqual(hold, pickUp.Duration, 1e-4f);
+            Assert.AreEqual(content, pickUp.ContentDuration, 1e-3f);
+            Assert.IsTrue(pickUp.TryGetLocalRange(content * 2d, out double start, out double end));
+            Assert.AreEqual(pickUp.LocalStart * 2d, start, 1e-3d);
+            Assert.AreEqual((pickUp.LocalStart + pickUp.Duration) * 2d, end, 1e-3d);
+
+            data.Mode = ForkliftMode.PutDown;
+            Assert.IsTrue(ForkliftSampler.TryGetCargoSwapWindow(
+                anim, data, station, Vector3.zero, Quaternion.identity,
+                ForkliftRotateMode.Skip, 60f, out CargoSwapWindow putDown));
+            float putPre = DurationUtility.TimeForDistance(0.35f, 0.8f);
+            float putAction = DurationUtility.TimeForDistance(0.5f, 0.8f);
+            Assert.AreEqual(putPre + travel + putAction, putDown.LocalStart, 1e-3f);
+            Assert.Greater(putDown.LocalStart, pickUp.LocalStart);
+            Assert.AreEqual(hold, putDown.Duration, 1e-4f);
+
+            data.CargoSwapHoldFrames = 0;
+            Assert.IsFalse(ForkliftSampler.TryGetCargoSwapWindow(
+                anim, data, station, Vector3.zero, Quaternion.identity,
+                ForkliftRotateMode.Skip, 60f, out _));
+        }
+
+        [Test]
+        public void LatentAgv_CargoWindowSitsOnTheHold()
+        {
+            LatentAgvAnim anim = CreateActor<LatentAgvAnim>("Latent");
+            Transform point = CreatePoint("MovePoint", new Vector3(0f, 0f, 4f));
+            var data = new LatentAgvClipData
+            {
+                Mode = ForkliftMode.PickUp,
+                MoveSpeed = 2f,
+                PlatformSpeed = 0.8f,
+                RotateSpeed = 90f,
+                PlatformEmptyHeight = 0.15f,
+                PlatformLoadedTravelHeight = 0.15f,
+                PlatformPlaceHeight = 0f,
+                PlatformLiftHeight = 0.5f,
+                CargoSwapHoldFrames = 5
+            };
+
+            Assert.IsTrue(LatentAgvSampler.TryGetCargoSwapWindow(
+                anim, data, point, Vector3.zero, Quaternion.identity,
+                ForkliftRotateMode.Skip, 60f, out CargoSwapWindow pickUp));
+
+            float pre = DurationUtility.TimeForDistance(0.15f, 0.8f);
+            float hold = DurationUtility.TimeForFrames(5, 60f);
+            float lift = DurationUtility.TimeForDistance(0.5f, 0.8f);
+            float move = DurationUtility.TimeForDistance(4f, 2f);
+            float post = DurationUtility.TimeForDistance(0.35f, 0.8f);
+
+            Assert.AreEqual(pre, pickUp.LocalStart, 1e-3f);
+            Assert.AreEqual(hold, pickUp.Duration, 1e-4f);
+            Assert.AreEqual(pre + hold + lift + move + post, pickUp.ContentDuration, 1e-3f);
+
+            data.Mode = ForkliftMode.PutDown;
+            Assert.IsTrue(LatentAgvSampler.TryGetCargoSwapWindow(
+                anim, data, point, Vector3.zero, Quaternion.identity,
+                ForkliftRotateMode.Skip, 60f, out CargoSwapWindow putDown));
+            float putPre = DurationUtility.TimeForDistance(0.35f, 0.8f);
+            float putAction = DurationUtility.TimeForDistance(0.5f, 0.8f);
+            Assert.AreEqual(putPre + putAction + move, putDown.LocalStart, 1e-3f);
+            Assert.AreEqual(hold, putDown.Duration, 1e-4f);
+        }
+
+        [Test]
+        public void WarnOnce_SuppressesRepeatedHomeMessage()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("HomeWarn");
+            ScriptAnimWarn.Clear();
+            int count = 0;
+            Application.LogCallback handler = (condition, stack, type) =>
+            {
+                if (type == LogType.Warning && condition.Contains("未配置默认 Home"))
+                    count++;
+            };
+
+            Application.logMessageReceived += handler;
+            try
+            {
+                actor.ResolveHomePoseOrFallback(out _, out _, "HomeWarn");
+                actor.ResolveHomePoseOrFallback(out _, out _, "HomeWarn");
+                actor.ResolveHomePositionOrFallback("HomeWarn");
+            }
+            finally
+            {
+                Application.logMessageReceived -= handler;
+                ScriptAnimWarn.Clear();
+            }
+
+            Assert.AreEqual(2, count);
+        }
+
+        float Estimate(PathMoveActor actor, PathMoveClipData data, bool corner)
+        {
+            PathNetwork network = CreateNetwork();
+            PathNode start = CreateNode(network.transform, "S", Vector3.zero);
+            PathNode mid = CreateNode(network.transform, "M", new Vector3(0f, 0f, 2f));
+            PathNode end = CreateNode(
+                network.transform,
+                "E",
+                corner ? new Vector3(2f, 0f, 2f) : new Vector3(0f, 0f, 4f));
+            SetPause(mid, 1.5f);
+            start.Connect(mid);
+            mid.Connect(end);
+            network.CollectNodesFromChildren();
+
+            var points = new List<Vector3>();
+            var pauses = new List<float>();
+            Assert.IsTrue(PathMoveSampler.TryResolveWorldPoints(
+                network, start, end, data, points, default, pauses));
+            return PathMoveSampler.EstimateDuration(
+                data, actor, points, Quaternion.identity, pauses);
+        }
+
+        PathNetwork CreateNetwork()
+        {
+            var go = new GameObject("Network");
+            _owned.Add(go);
+            var network = go.AddComponent<PathNetwork>();
+            network.AutoLinkOnAwake = false;
+            return network;
+        }
+
+        PathNode CreateNode(Transform parent, string name, Vector3 position)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            return go.AddComponent<PathNode>();
+        }
+
+        Transform CreatePoint(string name, Vector3 position)
+        {
+            var go = new GameObject(name);
+            _owned.Add(go);
+            go.transform.position = position;
+            go.AddComponent<ScriptAnimPoint>();
+            return go.transform;
+        }
+
+        T CreateActor<T>(string name) where T : Component
+        {
+            var go = new GameObject(name);
+            _owned.Add(go);
+            go.transform.position = Vector3.zero;
+            go.transform.rotation = Quaternion.identity;
+            return go.AddComponent<T>();
+        }
+
+        static void SetPause(PathNode node, float duration)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            node.GetType().GetField("m_pauseOnPass", flags).SetValue(node, true);
+            node.GetType().GetField("m_pauseDuration", flags).SetValue(node, duration);
+        }
+    }
+}

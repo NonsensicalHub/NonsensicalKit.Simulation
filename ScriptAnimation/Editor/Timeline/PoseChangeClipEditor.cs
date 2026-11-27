@@ -416,7 +416,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 "驱动 PoseChangeAnim / PoseChangeAnimMax：从前序 PoseChange 终点（无前序则用姿态列表第一项）插值到所选命名姿态。\n" +
                 "默认可在 Timeline 上拖拽 Clip 长度来控制插值时长。\n" +
                 $"目标用时为0 表示瞬间改变；此时 Clip 仍占轨配置的 {ScriptAnimTrackBase.ResolveInstantHoldFrames(timelineClip)} 帧，避免长度为0 无法选中。\n" +
-                "勾选「自动同步时长」后，「按速度刷新全轨时长」会按目标用时（或轨瞬间占位帧数）回写。",
+                "勾选「自动同步时长」后，「按速度刷新本轨时长」会按目标用时（或轨瞬间占位帧数）回写。",
                 MessageType.Info);
 
             if (PoseChangeEditorUtility.IsSupportedBinding(binding) && clipAsset.Data != null)

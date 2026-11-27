@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NonsensicalKit.ScriptAnimation
@@ -138,6 +139,45 @@ namespace NonsensicalKit.ScriptAnimation
             position = plan.P3;
             rotation = plan.RotEnd;
             return true;
+        }
+
+        /// <summary>前进直线、倒车圆弧、再前进直线。</summary>
+        public static bool TryAppendPreviewPath(
+            PathMoveActor actor,
+            ThreePointTurnClipData data,
+            Vector3 incomingPos,
+            Quaternion incomingRot,
+            List<Vector3> points,
+            int arcSteps = 16)
+        {
+            if (points == null)
+                return false;
+            if (!TryBuildPlan(actor, data, incomingPos, incomingRot, out Plan plan))
+                return false;
+
+            arcSteps = Mathf.Max(4, arcSteps);
+            int before = points.Count;
+            AppendPreview(points, plan.P0);
+            AppendPreview(points, plan.P1);
+            Vector3 offset0 = plan.P1 - plan.Icr;
+            offset0.y = 0f;
+            for (int i = 1; i <= arcSteps; i++)
+            {
+                float u = i / (float)arcSteps;
+                Quaternion yaw = Quaternion.AngleAxis(plan.SignedYaw * u, Vector3.up);
+                Vector3 pos = plan.Icr + yaw * offset0;
+                AppendPreview(points, WithHeight(actor, pos, plan.P0));
+            }
+
+            AppendPreview(points, plan.P3);
+            return points.Count - before >= 2;
+        }
+
+        static void AppendPreview(List<Vector3> points, Vector3 point)
+        {
+            if (points.Count > 0 && (points[points.Count - 1] - point).sqrMagnitude < 1e-8f)
+                return;
+            points.Add(point);
         }
 
         public static float EstimateDuration(ThreePointTurnClipData data, PathMoveActor actor)

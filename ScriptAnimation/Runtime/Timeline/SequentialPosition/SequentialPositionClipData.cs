@@ -9,7 +9,7 @@ namespace NonsensicalKit.ScriptAnimation
     [Serializable]
     public class SequentialPositionClipData
     {
-        [Tooltip("开启后「按速度刷新全轨时长」会按组件路点间隔总和估算本 Clip 时长")]
+        [Tooltip("开启后「按速度刷新本轨时长」会按组件路点间隔总和估算本 Clip 时长")]
         [InspectorLabel("自动同步时长")]
         public bool AutoSyncDuration = true;
     }

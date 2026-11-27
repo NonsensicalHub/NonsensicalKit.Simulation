@@ -182,7 +182,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as FadeAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] FadeClip 需要绑定 FadeAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] FadeClip 需要绑定 FadeAnim");
                 return true;
             }
 
@@ -200,7 +200,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as BlinkAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] BlinkClip 需要绑定 BlinkAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] BlinkClip 需要绑定 BlinkAnim");
                 return true;
             }
 
@@ -222,7 +222,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as ObjectSwitchAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] ObjectSwitchClip 需要绑定 ObjectSwitchAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] ObjectSwitchClip 需要绑定 ObjectSwitchAnim");
                 return true;
             }
 
@@ -244,7 +244,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as SwingFlipAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] SwingFlipClip 需要绑定 SwingFlipAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] SwingFlipClip 需要绑定 SwingFlipAnim");
                 return true;
             }
 
@@ -262,7 +262,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as SequentialPositionAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] SequentialPositionClip 需要绑定 SequentialPositionAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] SequentialPositionClip 需要绑定 SequentialPositionAnim");
                 return true;
             }
 
@@ -284,7 +284,7 @@ namespace NonsensicalKit.ScriptAnimation
         {
             if (actor is not IPoseChangeActor and not PoseChangeAnimMax)
             {
-                Debug.LogWarning("[ScriptAnim] PoseChangeClip 需要绑定 PoseChangeAnim 或 PoseChangeAnimMax", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] PoseChangeClip 需要绑定 PoseChangeAnim 或 PoseChangeAnimMax");
                 return true;
             }
 
@@ -361,7 +361,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as OpenBoxAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] OpenBoxClip 需要绑定 OpenBoxAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] OpenBoxClip 需要绑定 OpenBoxAnim");
                 return true;
             }
 
@@ -397,7 +397,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as FilmWrapAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] FilmWrapClip 需要绑定 FilmWrapAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] FilmWrapClip 需要绑定 FilmWrapAnim");
                 return true;
             }
 
@@ -479,7 +479,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as RobotArmAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] RobotArmClip 需要绑定 RobotArmAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] RobotArmClip 需要绑定 RobotArmAnim");
                 return true;
             }
 
@@ -490,7 +490,7 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (!anim.AreJointsAssigned())
             {
-                Debug.LogWarning("[RobotArm] 关键 Transform 未正确绑定", anim);
+                ScriptAnimWarn.Once(anim, "[RobotArm] 关键 Transform 未正确绑定");
                 return true;
             }
 
@@ -537,9 +537,9 @@ namespace NonsensicalKit.ScriptAnimation
                     continuousStart, ikSeed,
                     useCache: !forceDebug))
             {
-                Debug.LogWarning(
-                    "[RobotArm] 无法解析点位链表（至少 1 个点位；路径为 Home → 点位… → Home）",
-                    anim);
+                ScriptAnimWarn.Once(
+                    anim,
+                    "[RobotArm] 无法解析点位链表（至少 1 个点位；路径为 Home → 点位… → Home）");
                 return true;
             }
 
@@ -581,9 +581,9 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (!RobotArmSampler.TrySamplePath(anim, path, normalized))
             {
-                Debug.LogWarning(
-                    $"[RobotArm] 采样失败：JointCount={anim.JointCount}，path 无效",
-                    anim);
+                ScriptAnimWarn.Once(
+                    anim,
+                    $"[RobotArm] 采样失败：JointCount={anim.JointCount}，path 无效");
             }
             return true;
         }
@@ -594,7 +594,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as RobotArm5Anim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] RobotArm5Clip 需要绑定 RobotArm5Anim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] RobotArm5Clip 需要绑定 RobotArm5Anim");
                 return true;
             }
 
@@ -605,7 +605,7 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (!anim.AreJointsAssigned())
             {
-                Debug.LogWarning("[RobotArm5] 关键 Transform 未正确绑定", anim);
+                ScriptAnimWarn.Once(anim, "[RobotArm5] 关键 Transform 未正确绑定");
                 return true;
             }
 
@@ -652,9 +652,9 @@ namespace NonsensicalKit.ScriptAnimation
                     continuousStart, ikSeed,
                     useCache: !forceDebug))
             {
-                Debug.LogWarning(
-                    "[RobotArm5] 无法解析点位链表（至少 1 个点位；路径为 Home → 点位… → Home）",
-                    anim);
+                ScriptAnimWarn.Once(
+                    anim,
+                    "[RobotArm5] 无法解析点位链表（至少 1 个点位；路径为 Home → 点位… → Home）");
                 return true;
             }
 
@@ -696,9 +696,9 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (!RobotArm5Sampler.TrySamplePath(anim, path, normalized))
             {
-                Debug.LogWarning(
-                    $"[RobotArm5] 采样失败：JointCount={anim.JointCount}，path 无效",
-                    anim);
+                ScriptAnimWarn.Once(
+                    anim,
+                    $"[RobotArm5] 采样失败：JointCount={anim.JointCount}，path 无效");
             }
             return true;
         }

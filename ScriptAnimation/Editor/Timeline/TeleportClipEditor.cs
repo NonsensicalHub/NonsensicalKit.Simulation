@@ -38,7 +38,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 "朝向模式可配：对齐节点 / 保持前序朝向 / 自定义偏航角。\n" +
                 "使用世界坐标时，「对齐目标节点」会回退为保持前序朝向。\n" +
                 $"占位 {holdFrames} 帧（ScriptAnimTrack「瞬间占位帧数」），可在 Timeline 上自由拖拽；仅首帧写入位姿。\n" +
-                "勾选「自动同步时长」后，「按速度刷新全轨时长」会重置为轨配置的占位帧数。",
+                "勾选「自动同步时长」后，「按速度刷新本轨时长」会重置为轨配置的占位帧数。",
                 MessageType.Info);
 
             if (binding is PathMoveActor rail && clipAsset.Data != null && director != null)
@@ -88,6 +88,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("Track 未绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static void DrawDestination(

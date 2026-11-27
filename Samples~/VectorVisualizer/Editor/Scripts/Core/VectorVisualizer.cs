@@ -25,9 +25,13 @@ namespace VectorVisualizer
             new PyramidDrawer(),
         };
 
+        private const string ProfileHandlerGuid = "cc8232b88a59c394a8b28b39e2f07337";
+
         // Initializes the visualizer, loads settings and resets events
         public void Init()
         {
+            if (!EnsureProfileHandler()) return;
+
             m_visualizeObjects.ForEach(x => x.CreateSerializedProperties());
             ResetVisualizeObjectEvents();
 
@@ -119,6 +123,33 @@ namespace VectorVisualizer
             }
         }
         
+        // ScriptableSingleton does not keep this reference across domain reloads.
+        private bool EnsureProfileHandler()
+        {
+            if (m_profileHandler != null) return true;
+
+            var path = AssetDatabase.GUIDToAssetPath(ProfileHandlerGuid);
+            if (!string.IsNullOrEmpty(path))
+            {
+                m_profileHandler = AssetDatabase.LoadAssetAtPath<VectorVisualizerProfileHandler>(path);
+            }
+
+            if (m_profileHandler == null)
+            {
+                var guids = AssetDatabase.FindAssets("t:VectorVisualizerProfileHandler");
+                if (guids.Length > 0)
+                {
+                    m_profileHandler = AssetDatabase.LoadAssetAtPath<VectorVisualizerProfileHandler>(
+                        AssetDatabase.GUIDToAssetPath(guids[0]));
+                }
+            }
+
+            if (m_profileHandler != null) return true;
+
+            Debug.LogError("VectorVisualizerProfileHandler asset was not found. Vector visualizer was not initialized.");
+            return false;
+        }
+
         // Resets the events of all visualize objects
         private void ResetVisualizeObjectEvents()
         {

@@ -159,10 +159,10 @@ namespace NonsensicalKit.ScriptAnimation
             position = Vector3.zero;
             rotation = RotationFromYawDegrees(0f, Quaternion.identity);
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
-            Debug.LogWarning(
+            ScriptAnimWarn.Once(
+                this,
                 $"[ScriptAnim] {who}：未配置默认 Home，回退原点朝前（偏航0）。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。",
-                this);
+                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
         }
 
         /// <summary>仅取 Home 朝向；未配置时回退偏航 0 并 Warning。</summary>
@@ -174,10 +174,10 @@ namespace NonsensicalKit.ScriptAnimation
                 return HomeRotation;
 
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
-            Debug.LogWarning(
+            ScriptAnimWarn.Once(
+                this,
                 $"[ScriptAnim] {who}：未配置默认 Home 朝向，使用默认零偏航回退。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。",
-                this);
+                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
             return geometricFallback;
         }
 
@@ -188,10 +188,10 @@ namespace NonsensicalKit.ScriptAnimation
                 return m_homePosition;
 
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
-            Debug.LogWarning(
+            ScriptAnimWarn.Once(
+                this,
                 $"[ScriptAnim] {who}：未配置默认 Home 位置，回退原点。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。",
-                this);
+                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
             return Vector3.zero;
         }
 

@@ -163,6 +163,59 @@ namespace NonsensicalKit.ScriptAnimation
             return true;
         }
 
+        /// <summary>
+        /// 把本次机动的世界轨迹写入 <paramref name="points"/>（直线段 + 二次贝塞尔采样）。
+        /// 依赖 <see cref="TryBuildPlan"/> 的静态相位缓冲，调用期间不要再嵌套构建其它贝塞尔计划。
+        /// </summary>
+        public static bool TryAppendPreviewPath(
+            PathMoveActor actor,
+            BezierCornerClipData data,
+            PathNode corner,
+            PathNode prev,
+            PathNode next,
+            Vector3 incomingPos,
+            Quaternion incomingRot,
+            List<Vector3> points,
+            int curveSteps = 16)
+        {
+            if (points == null)
+                return false;
+            if (!TryBuildPlan(
+                    actor, data, corner, prev, next, incomingPos, incomingRot, out _))
+                return false;
+
+            curveSteps = Mathf.Max(4, curveSteps);
+            int before = points.Count;
+            for (int i = 0; i < s_phases.Count; i++)
+            {
+                Phase phase = s_phases[i];
+                if (phase.kind == PhaseKind.Line)
+                {
+                    AppendPreview(points, phase.p0);
+                    AppendPreview(points, phase.p1);
+                }
+                else
+                {
+                    for (int s = 0; s <= curveSteps; s++)
+                    {
+                        float t = s / (float)curveSteps;
+                        AppendPreview(
+                            points,
+                            ManeuverGeometry.QuadBezierPoint(phase.p0, phase.control, phase.p1, t));
+                    }
+                }
+            }
+
+            return points.Count - before >= 2;
+        }
+
+        static void AppendPreview(List<Vector3> points, Vector3 point)
+        {
+            if (points.Count > 0 && (points[points.Count - 1] - point).sqrMagnitude < 1e-8f)
+                return;
+            points.Add(point);
+        }
+
         public static float EstimateDuration(
             BezierCornerClipData data,
             PathMoveActor actor,

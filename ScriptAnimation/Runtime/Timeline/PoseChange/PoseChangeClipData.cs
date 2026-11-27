@@ -24,7 +24,7 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("缓动曲线")]
         public AnimationCurve Ease = AnimationCurve.Linear(0f, 0f, 1f, 1f);
 
-        [Tooltip("开启后「按速度刷新全轨时长」会按目标用时回写 Clip 长度（用时为 0 时写为占位帧数）；关闭则可拖拽 Clip 控制时长")]
+        [Tooltip("开启后「按速度刷新本轨时长」会按目标用时回写 Clip 长度（用时为 0 时写为占位帧数）；关闭则可拖拽 Clip 控制时长")]
         [InspectorLabel("自动同步时长")]
         public bool AutoSyncDuration;
     }

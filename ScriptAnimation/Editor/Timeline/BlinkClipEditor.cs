@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "驱动 BlinkAnim：在 Clip 时长内按「切换次数」均匀切换目标显隐。\n" +
                 "切换次数 × 间隔 = 建议 Clip 时长；勾选自动同步时长后，" +
-                "「按速度刷新全轨时长」会按该公式设置时长。\n" +
+                "「按速度刷新本轨时长」会按该公式设置时长。\n" +
                 "目标建议在 BlinkAnim 上指定子物体；目标为组件自身时隐藏走 Renderer.enabled。",
                 MessageType.Info);
 

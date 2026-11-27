@@ -47,7 +47,10 @@ namespace TemperatureVisualization
         [SerializeField] private float m_TransitionDuration = 0.5f;
 
         [Label("WebGL 每帧 Z 层数")]
-        [SerializeField] private int m_WebGlZSlicesPerFrame = 2;
+        [SerializeField]
+#pragma warning disable CS0414 // 只在 WebGL 播放器分帧路径读取，编辑器编译走后台线程
+        private int m_WebGlZSlicesPerFrame = 2;
+#pragma warning restore CS0414
 
         private Texture3D m_TextureA;
         private Texture3D m_TextureB;

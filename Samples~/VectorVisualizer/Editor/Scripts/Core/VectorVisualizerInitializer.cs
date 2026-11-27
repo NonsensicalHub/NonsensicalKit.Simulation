@@ -7,6 +7,12 @@ namespace VectorVisualizer
     {
         static VectorVisualizerInitializer()
         {
+            EditorApplication.delayCall += Init;
+        }
+
+        static void Init()
+        {
+            EditorApplication.delayCall -= Init;
             VectorVisualizer.instance.Init();
         }
     }

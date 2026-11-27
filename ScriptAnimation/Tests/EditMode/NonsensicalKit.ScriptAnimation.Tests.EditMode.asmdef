@@ -1,0 +1,26 @@
+{
+    "name": "NonsensicalKit.ScriptAnimation.Tests.EditMode",
+    "rootNamespace": "NonsensicalKit.ScriptAnimation.Tests",
+    "references": [
+        "NonsensicalKit.ScriptAnimation.Runtime",
+        "NonsensicalKit.ScriptAnimation.Editor",
+        "Unity.Timeline",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

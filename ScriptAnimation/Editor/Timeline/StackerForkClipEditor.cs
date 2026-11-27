@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "机身停在当前货位，一级/二级货叉沿 StackerAnim 各自本地运动轴运动。\n" +
                 "二级货叉未绑定时，Clip 中的二级参数会被忽略。\n" +
-                "通常接在 StackerClip 到位之后；时长请用 Track「按速度刷新全轨时长」。",
+                "通常接在 StackerClip 到位之后；时长请用 Track「按速度刷新本轨时长」。",
                 MessageType.Info);
 
             if (binding is StackerAnim anim && clipAsset.Data != null)
@@ -72,6 +72,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("StackerForkClip 需要绑定 StackerAnim。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static TimelineClip FindTimelineClip(StackerForkClip asset, out Object binding)

@@ -26,8 +26,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
-                "时长请在 ScriptMovementTrack 上使用「按速度刷新全轨时长」。\n" +
-                "需锁定目标世界旋转时，另建 ScriptDedicatedTrack 绑定任意物体上的 WorldRotationLockAnim（Target 指向要锁的节点），并铺 Lock Clip 与本 Clip 时间重叠。",
+                "把路网、起点、终点拖成场景物体。时长和速度不一致时，用下面的按钮对齐。",
                 MessageType.None);
 
             if (binding is PathMoveActor actor && clipAsset.Data != null && director != null)
@@ -57,7 +56,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     string lockNote = "";
                     if (timelineClip != null &&
                         WorldRotationLockUtility.IsActiveDuringClip(timelineClip, director))
-                        lockNote = "\nWorldRotationLock 重叠: 开";
+                        lockNote = "\n世界旋转锁定：已有锁定轨与本段重叠";
 
                     string pauseNote = pauseSum > 1e-4f
                         ? $"停顿合计: {pauseSum:F2} s\n"
@@ -71,13 +70,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                         $"反向行驶: {(clipAsset.Data.ReverseFacing ? "开" : "关")}\n" +
                         $"开场转角: {openAngle:F1}°（前序结束→第一段）\n" +
                         $"终点: {endPos}  yaw≈{endRot.eulerAngles.y:F1}°{lockNote}\n" +
-                        "t=0 固定在 StartNode；时长刷新请用 Track。",
+                        "t=0 固定在起点。",
                         MessageType.Info);
                 }
                 else
                 {
                     EditorGUILayout.HelpBox(
-                        "无法解析路径。请绑定 Network + StartNode + EndNode（Exposed Reference）。",
+                        "无法解析路径。请指定路网、起点和终点。",
                         MessageType.Warning);
                 }
             }
@@ -85,6 +84,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("Track 未绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(timelineClip, binding, director);
         }
 
         private static TimelineClip FindTimelineClip(PathMoveClip asset, out Object binding)

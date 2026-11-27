@@ -21,7 +21,7 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("间隔（秒）")]
         public float IntervalSeconds = 0.05f;
 
-        [Tooltip("开启后「按速度刷新全轨时长」会把本 Clip 设为 切换次数 × 间隔")]
+        [Tooltip("开启后「按速度刷新本轨时长」会把本 Clip 设为 切换次数 × 间隔")]
         [InspectorLabel("自动同步时长")]
         public bool AutoSyncDuration = true;
     }

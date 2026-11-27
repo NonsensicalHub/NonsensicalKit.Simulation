@@ -76,8 +76,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
     private float _nextUiRefreshAt;
     private const float UiRefreshInterval = 0.1f;
     private bool _configOpen;
-    private bool _fittingPanel;
-    private bool _fitScheduled;
     private bool _bound;
     private bool _syncingUi;
     private bool _wasRunning;
@@ -310,7 +308,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
         _clicks.Clear();
         _timelineSlider?.UnregisterValueChangedCallback(OnTimelineChanged);
         _speedSlider?.UnregisterValueChangedCallback(OnSpeedChanged);
-        _fitScheduled = false;
         _taskConfig?.Unbind();
         _taskConfig = null;
         _simScroll = null;
@@ -731,11 +728,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
         cached = cls;
     }
 
-    private void OnPanelGeometryChanged(GeometryChangedEvent _)
-    {
-        // no-op
-    }
-
     private void OnConfigToggleClicked()
     {
         SetConfigOpen(!_configOpen);
@@ -746,7 +738,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
         _configOpen = open;
         _configPanel?.EnableInClassList("is-open", open);
         _configToggle?.EnableInClassList("is-on", open);
-        ScheduleFitPanel();
     }
 
 
@@ -838,93 +829,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
         }
     }
 
-    private void ScheduleFitPanel()
-    {
-        // no-op: height via USS flex
-    }
-
-    private void FitPanel()
-    {
-        if (_fittingPanel || _root == null)
-        {
-            return;
-        }
-
-        return; // flex layout owns height
-
-        if (!_simExpanded)
-        {
-            return;
-        }
-
-        var available = _root.contentRect.height;
-        if (available <= 1f)
-        {
-            return;
-        }
-
-        _fittingPanel = true;
-        FitMainScroll(available);
-        FitConfigPanel(available);
-        _fittingPanel = false;
-    }
-
-    private void FitMainScroll(float available)
-    {
-        if (_simScroll == null || _simWindow == null)
-        {
-            return;
-        }
-
-        var contentHeight = MeasureContentHeight(_simScroll.contentContainer);
-        if (contentHeight <= 1f)
-        {
-            return;
-        }
-
-        var room = Mathf.Max(160f, available - PanelPadding(_simWindow));
-        var target = contentHeight + 2f <= room ? contentHeight + 2f : room;
-        SetHeightIfChanged(_simScroll, target);
-    }
-
-    private void FitConfigPanel(float available)
-    {
-        if (_configPanel == null || !_configOpen)
-        {
-            return;
-        }
-
-        SetHeightIfChanged(_configPanel, available);
-    }
-
-    private static float PanelPadding(VisualElement panel)
-    {
-        var padTop = panel.resolvedStyle.paddingTop;
-        var padBottom = panel.resolvedStyle.paddingBottom;
-        if (float.IsNaN(padTop))
-        {
-            padTop = 14f;
-        }
-
-        if (float.IsNaN(padBottom))
-        {
-            padBottom = 14f;
-        }
-
-        return padTop + padBottom;
-    }
-
-    private static void SetHeightIfChanged(VisualElement element, float target)
-    {
-        var current = element.resolvedStyle.height;
-        if (!float.IsNaN(current) && Mathf.Abs(current - target) <= 1f)
-        {
-            return;
-        }
-
-        element.style.height = target;
-    }
-
     private static void ConfigureScroll(ScrollView scroll)
     {
         if (scroll == null)
@@ -942,52 +846,6 @@ public sealed class WarehouseSimUiController : MonoBehaviour
         {
             element.style.unityFontDefinition = font;
         }
-    }
-
-    private static float MeasureContentHeight(VisualElement container)
-    {
-        var height = 0f;
-        var any = false;
-        foreach (var child in container.Children())
-        {
-            if (child.resolvedStyle.display == DisplayStyle.None)
-            {
-                continue;
-            }
-
-            var bottom = child.layout.yMax;
-            if (float.IsNaN(bottom))
-            {
-                continue;
-            }
-
-            var margin = child.resolvedStyle.marginBottom;
-            if (!float.IsNaN(margin))
-            {
-                bottom += margin;
-            }
-
-            if (bottom > height)
-            {
-                height = bottom;
-            }
-
-            any = true;
-        }
-
-        if (!any)
-        {
-            var layoutHeight = container.layout.height;
-            return float.IsNaN(layoutHeight) ? 0f : layoutHeight;
-        }
-
-        var pad = container.resolvedStyle.paddingBottom;
-        if (!float.IsNaN(pad))
-        {
-            height += pad;
-        }
-
-        return height;
     }
 
     private void ApplyRunProgress(bool running, bool exporting)

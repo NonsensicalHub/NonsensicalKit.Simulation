@@ -25,7 +25,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 "窄道三点转向：只配左转右转。开场朝向取前序路径结束朝向。\n" +
                 "右转：先沿车头前进，再向左侧倒车转 90° 对准右侧目标，然后前进回到开场位置。\n" +
                 "用于路口宽度不够、无法原地掉头的场景。后续 PathMove / 取放货从转正后的开场点继续。\n" +
-                "时长请在 ScriptAnim Track 上使用「按速度刷新全轨时长」。",
+                "时长请在 ScriptAnim Track 上使用「按速度刷新本轨时长」。",
                 MessageType.None);
 
             if (binding is PathMoveActor actor && clipAsset.Data != null)
@@ -40,6 +40,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("ThreePointTurnClip 需要绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         static void DrawPreview(

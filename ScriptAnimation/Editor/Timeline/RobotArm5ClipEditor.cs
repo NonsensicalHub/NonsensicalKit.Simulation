@@ -66,7 +66,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "末端朝下：以绑定的 RobotArm5Anim「末端保持向下」为准（第 5 轴在目标正上方，J5→TCP → 世界下方；第 4 轴俯仰）。\n" +
                 "第五轴扭转：各点「指定第五轴角」可选覆盖；未指定则继承前序 / Home J5。\n" +
-                "时长请用 Track「按速度刷新全轨时长」。",
+                "时长请用 Track「按速度刷新本轨时长」。",
                 MessageType.None);
 
             if (binding is RobotArm5Anim anim && clipAsset.Data != null)

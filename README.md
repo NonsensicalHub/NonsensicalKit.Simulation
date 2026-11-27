@@ -16,7 +16,7 @@
 - `Sample Training`：交互队列、任务推进、库存 UI 与子场景协同示例。
 - `ParametricModelingShelves`：货架参数化生成、层间距调整与货位显隐示例。
 - `WarehouseSimulation`：出入库仿真。
-- `ScriptAnimation`：Timeline 脚本动画综合演示（路网、叉车、堆垛机、机械臂、开箱、缠膜；含 OpenBox / FilmWrapping 子场景）。
+- `ScriptAnimation`：Timeline 脚本动画综合演示（路网、叉车、堆垛机、机械臂、开箱、缠膜）。菜单生成到 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/ScriptAnimation/`，播放时按数字键看单个展区。开箱滑条和缠膜机用 Tools → ScriptAnimation 打开。
 ## CineShot
 
 - 运行时/编辑器：`CineShot/`（`NonsensicalKit.CineShot.Core`、`NonsensicalKit.CineShot.Output`、`NonsensicalKit.CineShot.Editor` 等）

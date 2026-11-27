@@ -50,6 +50,11 @@ namespace NonsensicalKit.ScriptAnimation
             lockAnim.ApplyWorldRotation(Quaternion.Euler(data.LockEulerAngles));
         }
 
+        static float TimelineFrameRate(TimelineClip timelineClip)
+        {
+            return timelineClip != null ? TeleportSampler.ResolveFrameRate(timelineClip) : 60f;
+        }
+
         protected override bool TryProcessInput(
             Playable input, ScriptAnimActor actor, FrameData info, bool holdEnd, TimelineClip timelineClip)
         {
@@ -93,7 +98,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] PathMoveClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] PathMoveClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<PathMoveBehaviour>)input;
@@ -127,7 +132,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] DirectMoveClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] DirectMoveClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<DirectMoveBehaviour>)input;
@@ -158,7 +163,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] RotateClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] RotateClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<RotateBehaviour>)input;
@@ -242,7 +247,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] ThreePointTurnClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] ThreePointTurnClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<ThreePointTurnBehaviour>)input;
@@ -271,7 +276,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] BezierCornerClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] BezierCornerClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<BezierCornerBehaviour>)input;
@@ -302,7 +307,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] BezierDualCornerClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] BezierDualCornerClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<BezierDualCornerBehaviour>)input;
@@ -334,7 +339,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] ReverseUTurnClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] ReverseUTurnClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<ReverseUTurnBehaviour>)input;
@@ -365,7 +370,7 @@ namespace NonsensicalKit.ScriptAnimation
             var rail = actor as PathMoveActor;
             if (rail == null)
             {
-                Debug.LogWarning("[ScriptAnim] TeleportClip 需要绑定 PathMoveActor（或 ForkliftAnim）", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] TeleportClip 需要绑定 PathMoveActor（或 ForkliftAnim）");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<TeleportBehaviour>)input;
@@ -386,9 +391,9 @@ namespace NonsensicalKit.ScriptAnimation
                     out Quaternion rotation,
                     rail))
             {
-                Debug.LogWarning(
-                    $"[Teleport] 未解析目标 target={behaviour.TargetNode} useWorld={behaviour.Data.UseWorldPosition}",
-                    rail);
+                ScriptAnimWarn.Once(
+                    rail,
+                    $"[Teleport] 未解析目标 target={behaviour.TargetNode} useWorld={behaviour.Data.UseWorldPosition}");
                 return true;
             }
             TeleportSampler.Sample(rail, behaviour.Data, position, rotation);
@@ -402,7 +407,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as ForkliftAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] ForkliftClip 需要绑定 ForkliftAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] ForkliftClip 需要绑定 ForkliftAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<ForkliftBehaviour>)input;
@@ -411,7 +416,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return true;
             if (behaviour.Station == null)
             {
-                Debug.LogWarning("[Forklift] Station ExposedReference 未解析到 ScriptAnimPoint", anim);
+                ScriptAnimWarn.Once(anim, "[Forklift] Station ExposedReference 未解析到 ScriptAnimPoint");
                 return true;
             }
             IExposedPropertyTable resolver = Director != null
@@ -428,7 +433,8 @@ namespace NonsensicalKit.ScriptAnimation
                 behaviour.CachedHomePos,
                 behaviour.CachedHomeRot,
                 behaviour.CachedRotateMode,
-                NormalizedTime(inputPlayable, holdEnd));
+                NormalizedTime(inputPlayable, holdEnd),
+                TimelineFrameRate(timelineClip));
             TryApplyWorldRotationLock(anim);
             return true;
         }
@@ -439,7 +445,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as LatentAgvAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] LatentAgvClip 需要绑定 LatentAgvAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] LatentAgvClip 需要绑定 LatentAgvAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<LatentAgvBehaviour>)input;
@@ -448,7 +454,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return true;
             if (behaviour.MovePoint == null)
             {
-                Debug.LogWarning("[LatentAgv] MovePoint ExposedReference 未解析到 ScriptAnimPoint", anim);
+                ScriptAnimWarn.Once(anim, "[LatentAgv] MovePoint ExposedReference 未解析到 ScriptAnimPoint");
                 return true;
             }
             IExposedPropertyTable resolver = Director != null
@@ -465,7 +471,8 @@ namespace NonsensicalKit.ScriptAnimation
                 behaviour.CachedHomePos,
                 behaviour.CachedHomeRot,
                 behaviour.CachedRotateMode,
-                NormalizedTime(inputPlayable, holdEnd));
+                NormalizedTime(inputPlayable, holdEnd),
+                TimelineFrameRate(timelineClip));
             TryApplyWorldRotationLock(anim);
             return true;
         }
@@ -476,7 +483,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as CtuAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] CtuClip 需要绑定 CtuAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] CtuClip 需要绑定 CtuAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<CtuBehaviour>)input;
@@ -485,7 +492,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return true;
             if (behaviour.Station == null)
             {
-                Debug.LogWarning("[CTU] Station ExposedReference 未解析到 ScriptAnimPoint", anim);
+                ScriptAnimWarn.Once(anim, "[CTU] Station ExposedReference 未解析到 ScriptAnimPoint");
                 return true;
             }
             IExposedPropertyTable resolver = Director != null
@@ -515,7 +522,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as ShuttleAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] ShuttleClip 需要绑定 ShuttleAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] ShuttleClip 需要绑定 ShuttleAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<ShuttleBehaviour>)input;
@@ -547,7 +554,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as StackerAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] StackerClip 需要绑定 StackerAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] StackerClip 需要绑定 StackerAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<StackerBehaviour>)input;
@@ -576,7 +583,7 @@ namespace NonsensicalKit.ScriptAnimation
             var anim = actor as StackerAnim;
             if (anim == null)
             {
-                Debug.LogWarning("[ScriptAnim] StackerForkClip 需要绑定 StackerAnim", actor);
+                ScriptAnimWarn.Once(actor, "[ScriptAnim] StackerForkClip 需要绑定 StackerAnim");
                 return true;
             }
             var inputPlayable = (ScriptPlayable<StackerForkBehaviour>)input;
@@ -585,7 +592,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return true;
             if (anim.PrimaryFork == null && anim.SecondaryFork == null)
             {
-                Debug.LogWarning("[StackerFork] StackerAnim 未绑定一级或二级货叉", anim);
+                ScriptAnimWarn.Once(anim, "[StackerFork] StackerAnim 未绑定一级或二级货叉");
                 return true;
             }
 

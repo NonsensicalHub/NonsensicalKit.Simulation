@@ -182,6 +182,60 @@ namespace NonsensicalKit.ScriptAnimation
             return true;
         }
 
+        /// <summary>
+        /// 把本次机动的世界轨迹写入 <paramref name="points"/>（直线段 + 三次贝塞尔采样）。
+        /// </summary>
+        public static bool TryAppendPreviewPath(
+            PathMoveActor actor,
+            BezierDualCornerClipData data,
+            PathNode cornerA,
+            PathNode cornerB,
+            PathNode prev,
+            PathNode next,
+            Vector3 incomingPos,
+            Quaternion incomingRot,
+            List<Vector3> points,
+            int curveSteps = 16)
+        {
+            if (points == null)
+                return false;
+            if (!TryBuildPlan(
+                    actor, data, cornerA, cornerB, prev, next, incomingPos, incomingRot, out _))
+                return false;
+
+            curveSteps = Mathf.Max(4, curveSteps);
+            int before = points.Count;
+            for (int i = 0; i < s_phases.Count; i++)
+            {
+                Phase phase = s_phases[i];
+                if (phase.kind == PhaseKind.Line)
+                {
+                    AppendPreview(points, phase.p0);
+                    AppendPreview(points, phase.p1);
+                }
+                else
+                {
+                    for (int s = 0; s <= curveSteps; s++)
+                    {
+                        float t = s / (float)curveSteps;
+                        AppendPreview(
+                            points,
+                            ManeuverGeometry.CubicBezierPoint(
+                                phase.p0, phase.controlA, phase.controlB, phase.p1, t));
+                    }
+                }
+            }
+
+            return points.Count - before >= 2;
+        }
+
+        static void AppendPreview(List<Vector3> points, Vector3 point)
+        {
+            if (points.Count > 0 && (points[points.Count - 1] - point).sqrMagnitude < 1e-8f)
+                return;
+            points.Add(point);
+        }
+
         public static float EstimateDuration(
             BezierDualCornerClipData data,
             PathMoveActor actor,

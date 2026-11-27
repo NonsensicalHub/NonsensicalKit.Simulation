@@ -9,8 +9,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a2ea42f3129d40cf8ac9f20f5f8e9523, type: 3}
+  m_Script: {fileID: 11500000, guid: 0c003bdaff4efc844b20fa1ae3e9f42a, type: 3}
   m_Name: VectorVisualizerProfileHandler
   m_EditorClassIdentifier: 
-  m_defaultProfileSo: {fileID: 11400000, guid: 0cf05a2e1908f4ed2b38a6d4af164170, type: 2}
+  m_defaultProfileSo: {fileID: 11400000, guid: 733a9a16240a3d74ab056b9924a1e51f, type: 2}
   m_drawProfiles: []

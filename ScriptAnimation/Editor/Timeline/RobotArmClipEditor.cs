@@ -66,7 +66,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 "末端朝下：以绑定的 RobotArmAnim「末端保持向下」为准（第 5 轴连杆 → 世界下方）。\n" +
                 "关闭 Anim 末端朝下时，对齐各点 Transform 朝向（中间按朝向插值）。\n" +
                 "第六轴扭转：各点「指定第六轴角」可选覆盖；未指定则继承前序 / Home J6。\n" +
-                "时长请用 Track「按速度刷新全轨时长」。\n" +
+                "时长请用 Track「按速度刷新本轨时长」。\n" +
                 "排查不动：在 RobotArmAnim 或 Clip 参数里开启「强制播放（禁缓存）」。",
                 MessageType.None);
 

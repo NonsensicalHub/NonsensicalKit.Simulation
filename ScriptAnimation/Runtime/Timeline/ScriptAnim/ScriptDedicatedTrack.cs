@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -13,6 +14,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// 与 <see cref="ScriptMovementTrack"/> 分离：无前序位姿链。WorldRotationLock 须另建本类型轨实例，
     /// 绑定 <see cref="WorldRotationLockAnim"/>，与移动轨时间重叠。
     /// </summary>
+    [DisplayName("ScriptAnimation/专用轨")]
     [TrackColor(0.75f, 0.55f, 0.95f)]
     [TrackClipType(typeof(FadeClip), false)]
     [TrackClipType(typeof(BlinkClip), false)]

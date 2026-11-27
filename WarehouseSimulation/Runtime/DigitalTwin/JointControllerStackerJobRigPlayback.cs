@@ -64,9 +64,6 @@ namespace NonsensicalKit.Simulation.WarehouseSimulation.Runtime
         private int _level;
         private int _row;
         private bool _rigInitialized;
-        /// <summary>已废弃：收叉在 Pick/Place 段内完成，不再靠 Move 冒充。字段仅清零兼容。</summary>
-        private float _heldForkRaw;
-        private bool _hasHeldFork;
         private double _logSimTime = double.NaN;
         private IStackerKinematics _playbackKinematics;
         private bool _chainReady;
@@ -164,7 +161,6 @@ namespace NonsensicalKit.Simulation.WarehouseSimulation.Runtime
             _row = 0;
             _rigInitialized = true;
             _chainReady = false;
-            ResetMotionTracking();
             SnapRetractedCarriage(0, 0);
             return true;
         }
@@ -212,7 +208,6 @@ namespace NonsensicalKit.Simulation.WarehouseSimulation.Runtime
         {
             _logSimTime = simTime;
             StopMotion();
-            ResetMotionTracking();
             if (!hasLastTask)
             {
                 SnapToHomePose();

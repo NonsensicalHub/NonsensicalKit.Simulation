@@ -10,14 +10,17 @@ namespace NonsensicalKit.ScriptAnimation
     {
         // HideInInspector：避免 Timeline 右键生成「Add Path Move Clip From PathNode」等选对象菜单。
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("场景路网（经 PlayableDirector ExposedReference 绑定）")]
         public ExposedReference<PathNetwork> Network;
 
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("起点节点（必填）：clip 开头物体一定在此节点")]
         public ExposedReference<PathNode> StartNode;
 
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("终点节点（必填）")]
         public ExposedReference<PathNode> EndNode;
 

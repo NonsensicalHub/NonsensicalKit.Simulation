@@ -408,7 +408,8 @@ namespace NonsensicalKit.ScriptAnimation
                 float segLen = accum != null && accum.Count > seg + 1
                     ? accum[seg + 1] - accum[seg]
                     : Vector3.Distance(worldPoints[seg], worldPoints[seg + 1]);
-                float segDur = Mathf.Max(0.01f, DurationUtility.TimeForDistance(Mathf.Max(segLen, 0f), speed));
+                // 与整段路程时长同一把尺子。每段再抬到 0.01s 会让短分段把预算花光，车停在终点前。
+                float segDur = Mathf.Max(0f, segLen) / speed;
 
                 if (elapsed < cursor + segDur)
                 {

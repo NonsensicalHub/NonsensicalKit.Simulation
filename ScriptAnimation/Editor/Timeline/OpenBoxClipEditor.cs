@@ -129,7 +129,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 new GUIContent("目标用时（秒）", "为 0 时瞬间到位；关闭自动同步时由 Clip 长度决定插值时长。"));
             EditorGUILayout.PropertyField(
                 dataProp.FindPropertyRelative("AutoSyncDuration"),
-                new GUIContent("自动同步时长", "开启后「按速度刷新全轨时长」会按目标用时回写 Clip 长度。"));
+                new GUIContent("自动同步时长", "开启后「按速度刷新本轨时长」会按目标用时回写 Clip 长度。"));
             EditorGUILayout.EndVertical();
         }
 

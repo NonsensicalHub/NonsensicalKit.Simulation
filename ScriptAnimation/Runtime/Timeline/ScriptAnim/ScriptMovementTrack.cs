@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -9,6 +10,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// 移动 / 设备轨：PathMove 族与取放货 Clip 可在同轨混排（按前序位姿链衔接）。
     /// 专用组件类 Clip 请用 <see cref="ScriptDedicatedTrack"/>。
     /// </summary>
+    [DisplayName("ScriptAnimation/移动轨")]
     [TrackColor(0.35f, 0.8f, 0.55f)]
     [TrackClipType(typeof(PathMoveClip), false)]
     [TrackClipType(typeof(DirectMoveClip), false)]

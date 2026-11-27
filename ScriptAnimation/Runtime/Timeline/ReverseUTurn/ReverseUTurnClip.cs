@@ -11,12 +11,15 @@ namespace NonsensicalKit.ScriptAnimation
     public class ReverseUTurnClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
     {
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> PrevNode;
 
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> CornerNode;
 
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> NextNode;
 
         public ReverseUTurnClipData Data = new ReverseUTurnClipData();

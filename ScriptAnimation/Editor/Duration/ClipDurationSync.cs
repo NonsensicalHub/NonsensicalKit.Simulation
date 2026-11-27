@@ -67,7 +67,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             Object trackBinding,
             out int failed,
             bool recordUndo = true,
-            bool refreshTimeline = true)
+            bool refreshTimeline = true,
+            bool syncCargoMarkers = true)
         {
             failed = 0;
             if (track == null)
@@ -103,6 +104,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             EditorUtility.SetDirty(track);
+            if (syncCargoMarkers)
+                CargoSwapMarkerSync.SyncTimeline(track.timelineAsset);
             if (refreshTimeline)
                 TimelineEditor.Refresh(RefreshReason.ContentsModified);
 
@@ -153,10 +156,12 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     binding,
                     out int trackFailed,
                     recordUndo: recordUndo,
-                    refreshTimeline: false);
+                    refreshTimeline: false,
+                    syncCargoMarkers: false);
                 failed += trackFailed;
             }
 
+            CargoSwapMarkerSync.SyncTimeline(asset);
             if (refreshTimeline && trackCount > 0)
                 TimelineEditor.Refresh(RefreshReason.ContentsModified);
 

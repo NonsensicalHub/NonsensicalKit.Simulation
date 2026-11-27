@@ -11,15 +11,19 @@ namespace NonsensicalKit.ScriptAnimation
     public class BezierDualCornerClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
     {
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> PrevNode;
 
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> CornerNodeA;
 
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> CornerNodeB;
 
         [HideInInspector]
+        [SceneExposed]
         public ExposedReference<PathNode> NextNode;
 
         public BezierDualCornerClipData Data = new BezierDualCornerClipData();

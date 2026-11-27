@@ -33,6 +33,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 DrawPreview(clipAsset, timelineClip, actor, director);
             else if (timelineClip != null && binding == null)
                 EditorGUILayout.HelpBox("Track 未绑定 PathMoveActor（或 ForkliftAnim）。", MessageType.Warning);
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         static void DrawPreview(

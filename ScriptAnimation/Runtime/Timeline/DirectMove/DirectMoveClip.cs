@@ -11,11 +11,14 @@ namespace NonsensicalKit.ScriptAnimation
     [System.Serializable]
     public class DirectMoveClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
     {
-        // HideInInspector：避入 Timeline 右键生成「Add Direct Move Clip From …」等选对象菜单。        [HideInInspector]
+        // HideInInspector：避免 Timeline 右键生成「Add Direct Move Clip From …」等选对象菜单。
+        [HideInInspector]
+        [SceneExposed]
         [Tooltip("起点（ScriptAnimPoint；也可在 Data 中改用世界坐标）")]
         public ExposedReference<ScriptAnimPoint> StartNode;
 
         [HideInInspector]
+        [SceneExposed]
         [Tooltip("终点（ScriptAnimPoint；也可在 Data 中改用世界坐标）")]
         public ExposedReference<ScriptAnimPoint> EndNode;
 

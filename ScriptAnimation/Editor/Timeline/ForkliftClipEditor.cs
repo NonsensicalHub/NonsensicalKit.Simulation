@@ -8,6 +8,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     [CustomEditor(typeof(ForkliftClip))]
     public class ForkliftClipEditor : UnityEditor.Editor
     {
+        static bool s_showMotion;
+
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -21,19 +23,16 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             var director = TimelineEditor.inspectedDirector;
 
             EditorGUILayout.Space();
-            EditorGUILayout.HelpBox(
-                "时长请在 ScriptMovementTrack 上使用「按速度刷新全轨时长」。\n" +
-                "开场旋转：无前序→组件 Home，瞬间转向（不计旋转时长）；\n" +
-                "前序 PathMove/DirectMove/Rotate/机动/Teleport→取其结束位姿，按转角÷角速度计入旋转；\n" +
-                "前序 Move（只移不转）→位置取该 Move 终点，朝向沿用更早确立的朝向再计入旋转；\n" +
-                "前序取放货→不旋转。\n" +
-                "四高度：空载 / 载货行驶 / 放货插入 / 载货抬起。\n" +
-                "取货：空载→插入(停顿)→抬起→后退→载货行驶高度。\n" +
-                "放货：载货行驶→抬起→前进→放置(停顿)→后退→空载。\n" +
-                "反向行驶：车头背对货点倒车取放（与 PathMove 反向行驶同语义）。\n" +
-                "CargoSwapHoldFrames：到达 Place 时停顿，供货物显隐切换（默认 5 帧 @60fps）。\n" +
-                "锁定目标世界旋转：另建 ScriptDedicatedTrack，绑定任意物体上的 WorldRotationLockAnim（Target 指向要锁的节点），铺 Lock Clip 与移动 Clip 重叠。",
-                MessageType.None);
+            s_showMotion = EditorGUILayout.Foldout(s_showMotion, "这段怎么动", true);
+            if (s_showMotion)
+            {
+                EditorGUILayout.HelpBox(
+                    "开场旋转：无前序用组件 Home，瞬间转向；前序移动或机动按转角计入旋转；前序取放货不再转向。\n" +
+                    "取货：空载 → 插入并停顿 → 抬起 → 后退 → 载货行驶高度。\n" +
+                    "放货：载货行驶 → 抬起 → 前进 → 放置并停顿 → 后退 → 空载。\n" +
+                    "反向行驶：车头背对货点。停顿帧数按当前 Timeline 帧率换算。",
+                    MessageType.None);
+            }
 
             if (binding is ForkliftAnim anim && clipAsset.Data != null && director != null)
             {
@@ -59,24 +58,51 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 string lockNote = timelineClip != null &&
                     WorldRotationLockUtility.IsActiveDuringClip(
                         timelineClip, TimelineEditor.inspectedDirector)
-                    ? "开（锁定轨重叠）"
-                    : "关";
+                    ? "\n世界旋转锁定：已有锁定轨与本段重叠"
+                    : "";
 
                 EditorGUILayout.HelpBox(
                     $"开场旋转: {sourceLabel}\n模式: {DescribeRotate(rotateMode)}\n" +
                     $"运动: 叉车 / {(clipAsset.Data.Mode == ForkliftMode.PickUp ? "取货" : "放货")}\n" +
                     $"反向行驶: {(clipAsset.Data.ReverseFacing ? "开" : "关")}\n" +
-                    $"起点: {homePos}  yaw≈{homeRot.eulerAngles.y:F1}°\n" +
-                    $"世界旋转锁定: {lockNote}\n" +
+                    $"起点: {homePos}  yaw≈{homeRot.eulerAngles.y:F1}°{lockNote}\n" +
                     $"估算时长: {(est > 0f ? est.ToString("F3") : "-")} s\n" +
                     $"移动 {clipAsset.Data.MoveSpeed:F2} m/s  货叉 {clipAsset.Data.ForkSpeed:F2} m/s  " +
                     $"旋转 {clipAsset.Data.RotateSpeed:F0} °/s",
                     msgType);
+
+                string swap = CargoSwapMarkerSync.Describe(timelineClip);
+                if (!string.IsNullOrEmpty(swap))
+                    EditorGUILayout.HelpBox(swap, MessageType.None);
             }
             else if (timelineClip != null && binding is ScriptAnimActor)
             {
                 EditorGUILayout.HelpBox("ForkliftClip 需要绑定 ForkliftAnim（继承 PathMoveActor）。", MessageType.Warning);
             }
+
+            DrawCargoAlign(timelineClip);
+            ScriptAnimClipGui.DrawDurationAlign(timelineClip, binding, director);
+        }
+
+        static void DrawCargoAlign(TimelineClip timelineClip)
+        {
+            if (timelineClip == null)
+                return;
+
+            EditorGUILayout.Space();
+            EditorGUILayout.HelpBox(
+                "先点 Inspector 右上角的锁，锁住这段取放。再在 Timeline 选中货物的显隐片段，然后点下面的按钮。",
+                MessageType.None);
+            if (!GUILayout.Button("把选中的显隐片段对齐到本次货物切换"))
+                return;
+
+            if (CargoSwapAlign.AlignSelectedToSource(timelineClip))
+                return;
+
+            EditorUtility.DisplayDialog(
+                "无法对齐",
+                "请先选中要挪动的显隐片段。取放片段自己不会被移动。这段还需要有货物切换停顿。",
+                "确定");
         }
 
         private static string DescribeRotate(ForkliftRotateMode mode)
@@ -130,9 +156,15 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 options.highlightColor = forklift.Data.Mode == ForkliftMode.PickUp
                     ? s_pickUpColor
                     : s_putDownColor;
+                CargoSwapMarkerSync.RequestSync(clip.GetParentTrack()?.timelineAsset);
             }
 
             return options;
+        }
+
+        public override void DrawBackground(TimelineClip clip, ClipBackgroundRegion region)
+        {
+            CargoSwapMarkerSync.DrawBand(clip, region);
         }
 
         public override void OnClipChanged(TimelineClip clip)
@@ -140,9 +172,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             if (clip?.asset is not ForkliftClip forkliftClip || forkliftClip.Data == null)
                 return;
             if (!forkliftClip.Data.AutoSyncDuration)
+            {
+                CargoSwapMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
                 return;
+            }
 
             ClipDurationSync.TryAutoSyncTrack(clip);
+            CargoSwapMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
         }
     }
 }

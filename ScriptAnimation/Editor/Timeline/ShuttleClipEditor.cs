@@ -21,7 +21,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
-                "时长请在 ScriptAnim Track 上使用「按速度刷新全轨时长」。\n" +
+                "时长请在 ScriptAnim Track 上使用「按速度刷新本轨时长」。\n" +
                 "伸出方向：只决定沿夹爪轴往左还是往右（右=正向，左=负向）。\n" +
                 "左夹爪 / 右夹爪：决定动哪几只夹爪，可只开一侧或两侧同向伸出。\n" +
                 "左夹紧 / 右夹紧：可只开一侧；未勾选或未绑定的一侧保持松开。\n" +
@@ -89,6 +89,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 EditorGUILayout.HelpBox("ShuttleClip 需要绑定 ShuttleAnim（继承 PathMoveActor）。", MessageType.Warning);
             }
+
+            ScriptAnimClipGui.DrawDurationAlign(target);
         }
 
         private static TimelineClip FindTimelineClip(ShuttleClip asset, out Object binding)
