@@ -21,6 +21,9 @@ namespace NonsensicalKit.ScriptAnimation
 
         bool m_restVisible;
         bool m_hasRest;
+        Renderer[] m_selfRenderers;
+        bool m_selfVisibleApplied;
+        bool m_appliedSelfVisible;
 
         /// <summary>目标（未指定时为自身）。</summary>
         public GameObject Target => m_target != null ? m_target : gameObject;
@@ -57,6 +60,7 @@ namespace NonsensicalKit.ScriptAnimation
         /// <summary>Timeline GatherProperties 还原 m_visible 后，同步显隐。</summary>
         void OnDidApplyAnimationProperties()
         {
+            m_selfVisibleApplied = false;
             SetVisible(m_visible);
         }
 #endif
@@ -71,13 +75,20 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (go == gameObject)
             {
-                var renderers = go.GetComponentsInChildren<Renderer>(true);
-                for (int i = 0; i < renderers.Length; i++)
+                if (m_selfRenderers == null)
+                    m_selfRenderers = go.GetComponentsInChildren<Renderer>(true);
+
+                if (m_selfVisibleApplied && m_appliedSelfVisible == visible)
+                    return;
+
+                for (int i = 0; i < m_selfRenderers.Length; i++)
                 {
-                    if (renderers[i] != null)
-                        renderers[i].enabled = visible;
+                    if (m_selfRenderers[i] != null)
+                        m_selfRenderers[i].enabled = visible;
                 }
 
+                m_selfVisibleApplied = true;
+                m_appliedSelfVisible = visible;
                 return;
             }
 

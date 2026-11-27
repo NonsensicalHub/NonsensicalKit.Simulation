@@ -20,11 +20,14 @@ namespace NonsensicalKit.ScriptAnimation
         [NonSerialized] public Quaternion IncomingRotation;
         [NonSerialized] public bool PoseResolved;
         [NonSerialized] public bool ResolveFailed;
+        [NonSerialized] public readonly BezierCornerSampler.Playback CachedPlayback =
+            new BezierCornerSampler.Playback();
 
         public override void OnGraphStart(Playable playable)
         {
             PoseResolved = false;
             ResolveFailed = false;
+            CachedPlayback.Clear();
         }
 
         public override void OnBehaviourPlay(Playable playable, FrameData info)
@@ -62,12 +65,14 @@ namespace NonsensicalKit.ScriptAnimation
                     actor, Data, CornerNode, PrevNode, NextNode,
                     IncomingPosition, IncomingRotation, out _))
             {
+                CachedPlayback.Clear();
                 ResolveFailed = true;
                 PoseResolved = true;
                 Debug.LogWarning("[BezierCorner] 无法生成贝塞尔弯路径（请配置 Prev/Corner/Next 节点）。", actor);
                 return false;
             }
 
+            BezierCornerSampler.Capture(CachedPlayback);
             PoseResolved = true;
             return true;
         }

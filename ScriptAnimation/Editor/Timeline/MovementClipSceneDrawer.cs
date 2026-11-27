@@ -25,8 +25,19 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             new Color(0.95f, 0.4f, 0.72f, 1f),
         };
 
+        const float CornerMarkerAngle = 8f;
+
         static GUIStyle s_labelStyle;
         static int s_selectionSignature;
+        static readonly Dictionary<int, CachedPath> s_pathCache = new Dictionary<int, CachedPath>(4);
+
+        sealed class CachedPath
+        {
+            public int Signature;
+            public bool HasPath;
+            public Vector3[] Points;
+            public float[] Pauses;
+        }
 
         static MovementClipSceneDrawer()
         {
@@ -53,6 +64,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 return;
 
             s_selectionSignature = signature;
+            s_pathCache.Clear();
             SceneView.RepaintAll();
         }
 
@@ -76,12 +88,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             for (int i = 0; i < s_selected.Count; i++)
             {
                 TimelineClip clip = s_selected[i];
-                s_points.Clear();
-                s_pauses.Clear();
-                if (!TryCollectPath(clip, director, s_points, s_pauses))
+                if (!TryGetDrawPath(clip, director, out Vector3[] points, out float[] pauses))
                     continue;
 
-                DrawPath(s_points, s_pauses, s_colors[i % s_colors.Length], clip.displayName);
+                DrawPath(points, pauses, s_colors[i % s_colors.Length], clip.displayName);
             }
 
             Handles.zTest = previousZTest;
@@ -142,6 +152,57 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 || asset is ForkliftClip
                 || asset is LatentAgvClip
                 || asset is StackerClip;
+        }
+
+        static bool TryGetDrawPath(
+            TimelineClip clip, PlayableDirector director, out Vector3[] points, out float[] pauses)
+        {
+            points = null;
+            pauses = null;
+            if (clip?.asset is not PathMoveClip pathClip)
+            {
+                s_points.Clear();
+                s_pauses.Clear();
+                if (!TryCollectPath(clip, director, s_points, s_pauses))
+                    return false;
+
+                points = s_points.ToArray();
+                pauses = s_pauses.ToArray();
+                return true;
+            }
+
+            int key = pathClip.GetInstanceID();
+            TrackAsset track = clip.GetParentTrack();
+            Object binding = track != null ? director.GetGenericBinding(track) : null;
+            int signature = PathMovePreviewSignature.ForScenePath(
+                pathClip, director, binding as PathMoveActor);
+            if (s_pathCache.TryGetValue(key, out CachedPath cached) && cached.Signature == signature)
+            {
+                if (!cached.HasPath)
+                    return false;
+
+                points = cached.Points;
+                pauses = cached.Pauses;
+                return true;
+            }
+
+            s_points.Clear();
+            s_pauses.Clear();
+            bool hasPath = TryCollectPath(clip, director, s_points, s_pauses);
+            cached = new CachedPath
+            {
+                Signature = signature,
+                HasPath = hasPath,
+                Points = hasPath ? s_points.ToArray() : null,
+                Pauses = hasPath ? s_pauses.ToArray() : null
+            };
+            s_pathCache[key] = cached;
+            if (!hasPath)
+                return false;
+
+            points = cached.Points;
+            pauses = cached.Pauses;
+            return true;
         }
 
         static bool TryCollectPath(
@@ -380,14 +441,14 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             return StackerSampler.TryAppendPreviewPath(anim, asset.Data, startPos, endPos, points);
         }
 
-        static void DrawPath(List<Vector3> points, List<float> pauses, Color color, string label)
+        static void DrawPath(IList<Vector3> points, IList<float> pauses, Color color, string label)
         {
-            if (points.Count == 0)
+            if (points == null || points.Count == 0)
                 return;
 
             Handles.color = color;
             if (points.Count >= 2)
-                Handles.DrawAAPolyLine(4f, points.ToArray());
+                Handles.DrawAAPolyLine(4f, AsPointArray(points));
 
             float startSize = HandleUtility.GetHandleSize(points[0]) * 0.12f;
             Handles.color = new Color(0.25f, 1f, 0.45f, 1f);
@@ -404,10 +465,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             Handles.color = color;
-            int cornerCount = Mathf.Min(points.Count, pauses != null ? pauses.Count : 0);
+            int pauseCount = pauses != null ? pauses.Count : 0;
             for (int i = 1; i < points.Count - 1; i++)
             {
-                bool pause = i < cornerCount && pauses[i] > 1e-4f;
+                bool pause = i < pauseCount && pauses[i] > 1e-4f;
+                if (!pause && !IsCorner(points, i))
+                    continue;
+
                 float size = HandleUtility.GetHandleSize(points[i]) * (pause ? 0.1f : 0.05f);
                 Handles.color = pause ? new Color(1f, 0.92f, 0.2f, 1f) : color;
                 if (pause)
@@ -416,7 +480,35 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
         }
 
-        static void DrawArrow(List<Vector3> points)
+        static bool IsCorner(IList<Vector3> points, int index)
+        {
+            Vector3 incoming = points[index] - points[index - 1];
+            Vector3 outgoing = points[index + 1] - points[index];
+            Vector3 inFlat = incoming;
+            inFlat.y = 0f;
+            Vector3 outFlat = outgoing;
+            outFlat.y = 0f;
+            if (inFlat.sqrMagnitude > 1e-8f && outFlat.sqrMagnitude > 1e-8f)
+                return Vector3.Angle(inFlat, outFlat) > CornerMarkerAngle;
+
+            if (incoming.sqrMagnitude > 1e-8f && outgoing.sqrMagnitude > 1e-8f)
+                return Vector3.Angle(incoming, outgoing) > CornerMarkerAngle;
+
+            return false;
+        }
+
+        static Vector3[] AsPointArray(IList<Vector3> points)
+        {
+            if (points is Vector3[] array)
+                return array;
+
+            var copy = new Vector3[points.Count];
+            for (int i = 0; i < points.Count; i++)
+                copy[i] = points[i];
+            return copy;
+        }
+
+        static void DrawArrow(IList<Vector3> points)
         {
             Vector3 tip = points[points.Count - 1];
             Vector3 from = points[points.Count - 2];

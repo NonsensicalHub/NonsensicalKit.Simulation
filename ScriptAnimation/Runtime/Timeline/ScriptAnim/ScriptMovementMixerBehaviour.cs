@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -10,6 +11,11 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     public class ScriptMovementMixerBehaviour : ScriptAnimMixerBase
     {
+        readonly List<WorldRotationLockUtility.ActorLockSpan> m_lockSpans =
+            new List<WorldRotationLockUtility.ActorLockSpan>(4);
+        TimelineAsset m_lockTimeline;
+        ScriptAnimActor m_lockActor;
+
         protected override void AfterNoActiveClip(Playable playable, ScriptAnimActor actor, FrameData info)
         {
             // 轨上还没有任何会写位置的 Clip，且接下来是「仅旋转」：不要钉 Home，
@@ -32,22 +38,45 @@ namespace NonsensicalKit.ScriptAnimation
                 rail.ApplyHomePose("首 Clip 之前");
         }
 
+        public override void OnGraphStart(Playable playable)
+        {
+            m_lockTimeline = null;
+            m_lockActor = null;
+        }
+
         /// <summary>
         /// 位移后补写：专用轨上的 Lock 可能先于本轨评估；父节点一转，子节点世界旋转会被带偏。
         /// 仅处理 Target 在本 Actor 层级下的 Lock，与 WorldRotationLockAnim 挂在哪无关。
+        /// 锁定区间在图重建或换绑定时收集一次。
         /// </summary>
         private void TryApplyWorldRotationLock(ScriptAnimActor actor)
         {
             if (Director == null || actor == null)
                 return;
+
             var timeline = Director.playableAsset as TimelineAsset;
-            if (!WorldRotationLockUtility.TryGetActiveLockForActor(
-                    timeline, Director.time, Director, actor,
-                    out WorldRotationLockAnim lockAnim, out WorldRotationLockClipData data))
+            if (timeline == null)
                 return;
-            if (lockAnim == null || data == null || !data.Enabled)
+
+            if (m_lockTimeline != timeline || m_lockActor != actor)
+            {
+                m_lockTimeline = timeline;
+                m_lockActor = actor;
+                WorldRotationLockUtility.CollectActorLocks(timeline, Director, actor, m_lockSpans);
+            }
+
+            double time = Director.time;
+            for (int i = 0; i < m_lockSpans.Count; i++)
+            {
+                WorldRotationLockUtility.ActorLockSpan span = m_lockSpans[i];
+                if (span.Anim == null || span.Data == null || !span.Data.Enabled)
+                    continue;
+                if (time + 1e-9 < span.Start || time >= span.End - 1e-9)
+                    continue;
+
+                span.Anim.ApplyWorldRotation(Quaternion.Euler(span.Data.LockEulerAngles));
                 return;
-            lockAnim.ApplyWorldRotation(Quaternion.Euler(data.LockEulerAngles));
+            }
         }
 
         static float TimelineFrameRate(TimelineClip timelineClip)
@@ -108,9 +137,10 @@ namespace NonsensicalKit.ScriptAnimation
             IExposedPropertyTable resolver = Director != null
                 ? Director
                 : (IExposedPropertyTable)null;
-            // scrub / seek 时清除 IncomingResolved，强制重解路径开场（含 RobotArm fallback）
-            if (info.seekOccurred)
-                behaviour.IncomingResolved = false;
+            // 开场朝向只取决于前序 Clip，与播放头在本段内的位置无关。
+            // 拖动时间轴时 seekOccurred 每帧为真，此处若清缓存会把前序 PathMove 整链重新寻路。
+            // 图重建（OnGraphStart）和再次进入 Clip（OnBehaviourPlay）时仍会重解。
+            _ = info;
             if (!behaviour.EnsureIncomingResolved(timelineClip, rail, resolver))
                 return true;
             PathMoveSampler.Sample(
@@ -121,7 +151,8 @@ namespace NonsensicalKit.ScriptAnimation
                 behaviour.CachedTotalLen,
                 NormalizedTime(inputPlayable, holdEnd),
                 behaviour.IncomingRotation,
-                behaviour.CachedPauses);
+                behaviour.CachedPauses,
+                behaviour.CachedFaceRotations);
             TryApplyWorldRotationLock(rail);
             return true;
         }
@@ -284,18 +315,15 @@ namespace NonsensicalKit.ScriptAnimation
             if (behaviour?.Data == null)
                 return true;
             IExposedPropertyTable resolver = Director != null ? Director : null;
-            if (info.seekOccurred)
-                behaviour.PoseResolved = false;
+            // 开场位姿只取决于前序 Clip 终点。拖动时间轴时 seekOccurred 每帧为真，
+            // 这里清缓存会把弯道几何和前序链每帧重建一遍。
+            _ = info;
             if (!behaviour.EnsurePoseResolved(timelineClip, rail, resolver))
                 return true;
             BezierCornerSampler.Sample(
                 rail,
                 behaviour.Data,
-                behaviour.CornerNode,
-                behaviour.PrevNode,
-                behaviour.NextNode,
-                behaviour.IncomingPosition,
-                behaviour.IncomingRotation,
+                behaviour.CachedPlayback,
                 NormalizedTime(inputPlayable, holdEnd));
             TryApplyWorldRotationLock(rail);
             return true;
@@ -315,19 +343,13 @@ namespace NonsensicalKit.ScriptAnimation
             if (behaviour?.Data == null)
                 return true;
             IExposedPropertyTable resolver = Director != null ? Director : null;
-            if (info.seekOccurred)
-                behaviour.PoseResolved = false;
+            _ = info;
             if (!behaviour.EnsurePoseResolved(timelineClip, rail, resolver))
                 return true;
             BezierDualCornerSampler.Sample(
                 rail,
                 behaviour.Data,
-                behaviour.CornerNodeA,
-                behaviour.CornerNodeB,
-                behaviour.PrevNode,
-                behaviour.NextNode,
-                behaviour.IncomingPosition,
-                behaviour.IncomingRotation,
+                behaviour.CachedPlayback,
                 NormalizedTime(inputPlayable, holdEnd));
             TryApplyWorldRotationLock(rail);
             return true;
@@ -347,18 +369,13 @@ namespace NonsensicalKit.ScriptAnimation
             if (behaviour?.Data == null)
                 return true;
             IExposedPropertyTable resolver = Director != null ? Director : null;
-            if (info.seekOccurred)
-                behaviour.PoseResolved = false;
+            _ = info;
             if (!behaviour.EnsurePoseResolved(timelineClip, rail, resolver))
                 return true;
             ReverseUTurnSampler.Sample(
                 rail,
                 behaviour.Data,
-                behaviour.CornerNode,
-                behaviour.PrevNode,
-                behaviour.NextNode,
-                behaviour.IncomingPosition,
-                behaviour.IncomingRotation,
+                behaviour.CachedPlayback,
                 NormalizedTime(inputPlayable, holdEnd));
             TryApplyWorldRotationLock(rail);
             return true;

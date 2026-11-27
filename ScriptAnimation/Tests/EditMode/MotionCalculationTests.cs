@@ -43,6 +43,44 @@ namespace NonsensicalKit.ScriptAnimation.Tests
         }
 
         [Test]
+        public void Polyline_SampleHitsSegmentBoundaries()
+        {
+            var points = new List<Vector3>
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(10f, 0f, 0f),
+                new Vector3(10f, 0f, 10f),
+                new Vector3(10f, 0f, 30f)
+            };
+            var accum = new List<float>();
+            PathQuery.BuildAccum(points, accum, out float total);
+            Assert.AreEqual(40f, total, 1e-4f);
+
+            Vector3 atCorner = PathQuery.SampleByNormalized(points, accum, total, 10f / 40f);
+            Assert.AreEqual(10f, atCorner.x, 1e-4f);
+            Assert.AreEqual(0f, atCorner.z, 1e-4f);
+
+            Vector3 midSecond = PathQuery.SampleByNormalized(points, accum, total, 15f / 40f);
+            Assert.AreEqual(10f, midSecond.x, 1e-4f);
+            Assert.AreEqual(5f, midSecond.z, 1e-4f);
+
+            Vector3 midThird = PathQuery.SampleByNormalized(points, accum, total, 30f / 40f);
+            Assert.AreEqual(10f, midThird.x, 1e-4f);
+            Assert.AreEqual(20f, midThird.z, 1e-4f);
+
+            Vector3 end = PathQuery.SampleByNormalized(points, accum, total, 1f);
+            Assert.AreEqual(30f, end.z, 1e-4f);
+
+            Vector3 startTan = PathQuery.TangentAtNormalized(points, accum, total, 0f, Vector3.up);
+            Assert.AreEqual(1f, startTan.x, 1e-3f);
+            Assert.AreEqual(0f, startTan.z, 1e-3f);
+
+            Vector3 endTan = PathQuery.TangentAtNormalized(points, accum, total, 1f, Vector3.up);
+            Assert.AreEqual(0f, endTan.x, 1e-3f);
+            Assert.Greater(endTan.z, 0.9f);
+        }
+
+        [Test]
         public void Path_UsesThreeDimensionalDistance()
         {
             PathNetwork network = CreateNetwork();
@@ -110,6 +148,77 @@ namespace NonsensicalKit.ScriptAnimation.Tests
                 actor, data, points, accum, total, 1f, Quaternion.identity, pauses);
 
             Assert.AreEqual(points[points.Count - 1].z, actor.transform.position.z, 1e-3f);
+        }
+
+        [Test]
+        public void Slope_FollowMoveDirectionPitchesOntoTheRamp()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("Slope");
+            var points = new List<Vector3>
+            {
+                Vector3.zero,
+                new Vector3(0f, 3f, 4f)
+            };
+            var accum = new List<float>();
+            PathQuery.BuildAccum(points, accum, out float total);
+            Vector3 slope = new Vector3(0f, 3f, 4f).normalized;
+            Quaternion incoming = actor.LookRotation(Vector3.forward, Quaternion.identity);
+
+            var level = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                RotateSpeed = 180f,
+                MoveMode = PathMoveMode.RotateThenMove
+            };
+            PathMoveSampler.Sample(actor, level, points, accum, total, 1f, incoming);
+            Vector3 flatForward = actor.transform.rotation * actor.Forward;
+            Assert.Less(Mathf.Abs(flatForward.y), 0.05f);
+            Assert.Greater(Vector3.Dot(actor.transform.rotation * actor.Up, Vector3.up), 0.99f);
+
+            var sloped = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                RotateSpeed = 180f,
+                MoveMode = PathMoveMode.RotateThenMove,
+                FollowMoveDirection = true
+            };
+            PathMoveSampler.Sample(actor, sloped, points, accum, total, 1f, incoming);
+            Assert.Greater(Vector3.Dot(actor.transform.rotation * actor.Forward, slope), 0.99f);
+
+            PathMoveSampler.Sample(actor, sloped, points, accum, total, 0.8f, incoming);
+            Assert.Greater(actor.transform.position.y, 0.2f);
+            Assert.Greater(Vector3.Dot(actor.transform.rotation * actor.Forward, slope), 0.99f);
+
+            sloped.MoveMode = PathMoveMode.MoveOnly;
+            PathMoveSampler.Sample(actor, sloped, points, accum, total, 0.5f, incoming);
+            Assert.AreEqual(1.5f, actor.transform.position.y, 0.05f);
+            Assert.Greater(Vector3.Dot(actor.transform.rotation * actor.Forward, slope), 0.99f);
+
+            sloped.MoveMode = PathMoveMode.FaceWhileMove;
+            sloped.RotateSpeed = 360f;
+            var baked = new List<Quaternion>(16);
+            PathMoveSampler.BuildFaceWhileMoveRotations(
+                actor, sloped, points, accum, total, incoming, baked);
+            Quaternion live = PathMoveSampler.EvaluateFaceWhileMoveRotation(
+                actor, sloped, points, accum, total, 1f, incoming);
+            Assert.Greater(baked.Count, 1);
+            Assert.Less(Quaternion.Angle(live, baked[baked.Count - 1]), 0.01f);
+
+            PathMoveSampler.Sample(actor, sloped, points, accum, total, 1f, incoming, null, baked);
+            Assert.Greater(Vector3.Dot(actor.transform.rotation * actor.Forward, slope), 0.99f);
+
+            float levelDuration = PathMoveSampler.EstimateDuration(
+                level, actor, points, incoming);
+            float slopedDuration = PathMoveSampler.EstimateDuration(
+                new PathMoveClipData
+                {
+                    MoveSpeed = 2f,
+                    RotateSpeed = 180f,
+                    MoveMode = PathMoveMode.RotateThenMove,
+                    FollowMoveDirection = true
+                },
+                actor, points, incoming);
+            Assert.Greater(slopedDuration, levelDuration + 0.1f);
         }
 
         [Test]

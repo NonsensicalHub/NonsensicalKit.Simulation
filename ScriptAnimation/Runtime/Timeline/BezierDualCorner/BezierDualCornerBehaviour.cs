@@ -21,11 +21,14 @@ namespace NonsensicalKit.ScriptAnimation
         [NonSerialized] public Quaternion IncomingRotation;
         [NonSerialized] public bool PoseResolved;
         [NonSerialized] public bool ResolveFailed;
+        [NonSerialized] public readonly BezierDualCornerSampler.Playback CachedPlayback =
+            new BezierDualCornerSampler.Playback();
 
         public override void OnGraphStart(Playable playable)
         {
             PoseResolved = false;
             ResolveFailed = false;
+            CachedPlayback.Clear();
         }
 
         public override void OnBehaviourPlay(Playable playable, FrameData info)
@@ -64,6 +67,7 @@ namespace NonsensicalKit.ScriptAnimation
                     actor, Data, CornerNodeA, CornerNodeB, PrevNode, NextNode,
                     IncomingPosition, IncomingRotation, out _))
             {
+                CachedPlayback.Clear();
                 ResolveFailed = true;
                 PoseResolved = true;
                 Debug.LogWarning(
@@ -72,6 +76,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return false;
             }
 
+            BezierDualCornerSampler.Capture(CachedPlayback);
             PoseResolved = true;
             return true;
         }

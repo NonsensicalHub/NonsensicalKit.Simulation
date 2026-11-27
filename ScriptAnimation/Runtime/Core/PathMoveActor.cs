@@ -85,12 +85,7 @@ namespace NonsensicalKit.ScriptAnimation
         /// <summary>模型本地前方单位向量。</summary>
         public Vector3 Forward => SignedAxisUtil.ToVector(m_forwardAxis);
 
-        static readonly AnimationCurve Linear01 = AnimationCurve.Linear(0f, 0f, 1f, 1f);
-
-        public AnimationCurve MoveCurve =>
-            m_moveCurve != null && m_moveCurve.length > 0
-                ? m_moveCurve
-                : Linear01;
+        public AnimationCurve MoveCurve => DurationUtility.CurveOrLinear(m_moveCurve);
 
         /// <summary>投影到世界 XZ 地面（与 PathNetwork 一致，世界上方固定 +Y）。</summary>
         public Vector3 Flatten(Vector3 direction)
@@ -108,17 +103,48 @@ namespace NonsensicalKit.ScriptAnimation
 
         /// <summary>
         /// 用模型本地上方前方轴，把世界前进方向转成物体旋转。
-    /// 模型上方 → 世界 +Y，模型前方 → 水平前进方向。
-    /// </summary>
+        /// 模型上方 → 世界 +Y，模型前方 → 水平前进方向。
+        /// </summary>
         public Quaternion LookRotation(Vector3 worldDirection, Quaternion fallback)
         {
             Vector3 flat = Flatten(worldDirection);
             if (flat.sqrMagnitude < 1e-8f)
                 return fallback;
 
+            return ApplyLocalBasis(Quaternion.LookRotation(flat.normalized, Vector3.up));
+        }
+
+        /// <summary>
+        /// <paramref name="followMoveDirection"/> 为真时，模型前方对准完整三维方向（含上坡、下坡），
+        /// 上方尽量保持世界 +Y。为假时与 <see cref="LookRotation(Vector3, Quaternion)"/> 相同。
+        /// </summary>
+        public Quaternion LookRotation(Vector3 worldDirection, Quaternion fallback, bool followMoveDirection)
+        {
+            if (!followMoveDirection)
+                return LookRotation(worldDirection, fallback);
+
+            if (worldDirection.sqrMagnitude < 1e-8f)
+                return fallback;
+
+            Vector3 forward = worldDirection.normalized;
+            Vector3 up = Vector3.up;
+            if (Mathf.Abs(Vector3.Dot(forward, up)) > 0.999f)
+            {
+                Vector3 fromFallback = Vector3.ProjectOnPlane(fallback * Vector3.up, forward);
+                if (fromFallback.sqrMagnitude < 1e-8f)
+                    fromFallback = Vector3.ProjectOnPlane(Vector3.forward, forward);
+                if (fromFallback.sqrMagnitude < 1e-8f)
+                    return fallback;
+                up = fromFallback.normalized;
+            }
+
+            return ApplyLocalBasis(Quaternion.LookRotation(forward, up));
+        }
+
+        Quaternion ApplyLocalBasis(Quaternion worldBasis)
+        {
             Vector3 upLocal = Up;
             Vector3 fwdLocal = Forward;
-            Quaternion worldBasis = Quaternion.LookRotation(flat.normalized, Vector3.up);
             if (Mathf.Abs(Vector3.Dot(fwdLocal, upLocal)) > 0.999f)
                 return worldBasis;
 

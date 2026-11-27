@@ -32,7 +32,7 @@
                     },
                     {
                         "displayName":  "ScriptAnimation",
-                        "description":  "Timeline 脚本动画综合演示（含总览、OpenBox、FilmWrapping）。总览场景按数字键看单个展区。",
+                        "description":  "Timeline 脚本动画综合演示（含总览、OpenBox、FilmWrapping）。总览场景按数字键看单个展区。PathSlopeFollowDemo 演示 PathMove 跟随坡度俯仰。",
                         "path":  "Samples~/ScriptAnimation"
                     },
                     {

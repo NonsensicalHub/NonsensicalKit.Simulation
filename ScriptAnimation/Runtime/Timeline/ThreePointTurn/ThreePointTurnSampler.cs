@@ -207,9 +207,7 @@ namespace NonsensicalKit.ScriptAnimation
             if (total < 1e-6f)
                 total = 0.01f;
 
-            AnimationCurve curve = data.MoveCurve != null && data.MoveCurve.length > 0
-                ? data.MoveCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.MoveCurve);
 
             float elapsed = curve.Evaluate(Mathf.Clamp01(normalizedTime)) * total;
             Transform tr = actor.MoverTransform;

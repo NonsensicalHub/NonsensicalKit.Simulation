@@ -8,15 +8,15 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     public static class BezierCornerSampler
     {
-        enum PhaseKind
+        internal enum PhaseKind
         {
             Line,
             Bezier,
         }
 
-        struct Phase
+        internal struct Phase
         {
-            public PhaseKind kind;
+            internal PhaseKind kind;
             public Vector3 p0;
             public Vector3 p1;
             public Vector3 control;
@@ -27,6 +27,30 @@ namespace NonsensicalKit.ScriptAnimation
 
         static readonly List<Phase> s_phases = new List<Phase>(8);
         static float[] s_dur;
+
+        /// <summary>进入 Clip 时从静态相位缓冲拷出，播放采样不再重建几何。</summary>
+        public sealed class Playback
+        {
+            internal readonly List<Phase> Phases = new List<Phase>(4);
+            internal bool Valid;
+
+            public void Clear()
+            {
+                Phases.Clear();
+                Valid = false;
+            }
+        }
+
+        public static void Capture(Playback playback)
+        {
+            if (playback == null)
+                return;
+
+            playback.Phases.Clear();
+            for (int i = 0; i < s_phases.Count; i++)
+                playback.Phases.Add(s_phases[i]);
+            playback.Valid = playback.Phases.Count > 0;
+        }
 
         public struct Plan
         {
@@ -259,16 +283,35 @@ namespace NonsensicalKit.ScriptAnimation
                     actor, data, corner, prev, next, incomingPos, incomingRot, out _))
                 return;
 
-            float speed = ResolveMoveSpeed(data, actor);
-            AnimationCurve curve = data.MoveCurve != null && data.MoveCurve.length > 0
-                ? data.MoveCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+            SamplePhases(actor, data, s_phases, normalizedTime);
+        }
 
-            EnsureDurBuffer(s_phases.Count);
+        public static void Sample(
+            PathMoveActor actor,
+            BezierCornerClipData data,
+            Playback playback,
+            float normalizedTime)
+        {
+            if (actor == null || data == null || playback == null || !playback.Valid)
+                return;
+
+            SamplePhases(actor, data, playback.Phases, normalizedTime);
+        }
+
+        static void SamplePhases(
+            PathMoveActor actor,
+            BezierCornerClipData data,
+            List<Phase> phases,
+            float normalizedTime)
+        {
+            float speed = ResolveMoveSpeed(data, actor);
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.MoveCurve);
+
+            EnsureDurBuffer(phases.Count);
             float total = 0f;
-            for (int i = 0; i < s_phases.Count; i++)
+            for (int i = 0; i < phases.Count; i++)
             {
-                float len = s_phases[i].length;
+                float len = phases[i].length;
                 s_dur[i] = len > 1e-6f
                     ? Mathf.Max(0.01f, DurationUtility.TimeForDistance(len, speed))
                     : 0.01f;
@@ -280,14 +323,14 @@ namespace NonsensicalKit.ScriptAnimation
             Transform tr = actor.MoverTransform;
             bool reverse = data.ReverseFacing;
 
-            for (int i = 0; i < s_phases.Count; i++)
+            for (int i = 0; i < phases.Count; i++)
             {
                 float dur = s_dur[i];
                 if (elapsed < cursor + dur || (dur <= 1e-8f && elapsed <= cursor + 1e-8f))
                 {
                     float local = dur > 1e-5f ? (elapsed - cursor) / dur : 1f;
                     local = Mathf.Clamp01(local);
-                    Phase p = s_phases[i];
+                    Phase p = phases[i];
                     if (p.kind == PhaseKind.Line)
                     {
                         tr.position = Vector3.Lerp(p.p0, p.p1, local);
@@ -310,7 +353,7 @@ namespace NonsensicalKit.ScriptAnimation
                 cursor += dur;
             }
 
-            Phase last = s_phases[s_phases.Count - 1];
+            Phase last = phases[phases.Count - 1];
             tr.position = last.p1;
             tr.rotation = last.rotEnd;
         }

@@ -32,5 +32,13 @@ namespace NonsensicalKit.ScriptAnimation
                 return 0f;
             return frames / Mathf.Max(1f, frameRate);
         }
+
+        /// <summary>0→1 线性曲线。采样缺省曲线时复用，避免每帧分配。</summary>
+        public static readonly AnimationCurve Linear01 = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+
+        public static AnimationCurve CurveOrLinear(AnimationCurve curve)
+        {
+            return curve != null && curve.length > 0 ? curve : Linear01;
+        }
     }
 }

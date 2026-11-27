@@ -27,6 +27,10 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("反向行驶")]
         public bool ReverseFacing;
 
+        [Tooltip("开启后，车体前方对准当前路段的三维方向，上坡和下坡会俯仰。仅移动会立刻摆正；先转后移会先对准再走；边走边转会在行进中逐渐对准。关闭时车体保持水平。")]
+        [InspectorLabel("跟随移动方向")]
+        public bool FollowMoveDirection;
+
         [InspectorLabel("移动曲线")]
         public AnimationCurve MoveCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
 

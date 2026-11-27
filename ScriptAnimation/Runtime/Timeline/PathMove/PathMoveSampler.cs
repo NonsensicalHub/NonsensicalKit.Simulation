@@ -132,19 +132,14 @@ namespace NonsensicalKit.ScriptAnimation
         }
 
         public static Quaternion GetPathStartRotation(
-            IList<Vector3> worldPoints, PathMoveActor actor = null, bool reverseFacing = false)
+            IList<Vector3> worldPoints, PathMoveActor actor = null, bool reverseFacing = false,
+            bool followMoveDirection = false)
         {
             if (worldPoints == null || worldPoints.Count < 2)
                 return Quaternion.identity;
 
             Vector3 dir = FacingDirection(worldPoints[1] - worldPoints[0], reverseFacing);
-            if (actor != null)
-                return actor.LookRotation(dir, Quaternion.identity);
-
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 1e-8f)
-                return Quaternion.identity;
-            return Quaternion.LookRotation(dir.normalized, Vector3.up);
+            return LookAlong(actor, dir, Quaternion.identity, followMoveDirection);
         }
 
         public static bool TryGetPathEndPose(
@@ -165,7 +160,15 @@ namespace NonsensicalKit.ScriptAnimation
 
                 if (mode == PathMoveMode.MoveOnly)
                 {
-                    rotation = actor.FlattenRotation(incomingRotation, incomingRotation);
+                    rotation = FollowsMoveDirection(data)
+                        ? LookAlong(
+                            actor,
+                            FacingDirection(
+                                worldPoints[worldPoints.Count - 1] - worldPoints[worldPoints.Count - 2],
+                                reverseFacing),
+                            incomingRotation,
+                            true)
+                        : actor.FlattenRotation(incomingRotation, incomingRotation);
                     return true;
                 }
 
@@ -179,11 +182,12 @@ namespace NonsensicalKit.ScriptAnimation
                     return true;
                 }
 
+                bool follow = FollowsMoveDirection(data);
                 Vector3 faceDir = FacingDirection(
                     worldPoints[worldPoints.Count - 1] - worldPoints[worldPoints.Count - 2],
                     reverseFacing);
-                rotation = actor.LookRotation(
-                    faceDir, GetPathStartRotation(worldPoints, actor, reverseFacing));
+                rotation = LookAlong(
+                    actor, faceDir, GetPathStartRotation(worldPoints, actor, reverseFacing, follow), follow);
                 return true;
             }
 
@@ -203,6 +207,74 @@ namespace NonsensicalKit.ScriptAnimation
 
         static bool IsReverseFacing(PathMoveClipData data)
             => data != null && data.ReverseFacing;
+
+        static bool FollowsMoveDirection(PathMoveClipData data)
+            => data != null && data.FollowMoveDirection;
+
+        static bool HasRotation(Quaternion rotation)
+        {
+            return rotation.x * rotation.x + rotation.y * rotation.y
+                + rotation.z * rotation.z + rotation.w * rotation.w > 1e-6f;
+        }
+
+        static Quaternion StartFacing(
+            PathMoveActor actor,
+            IList<Vector3> worldPoints,
+            Quaternion incomingRotation,
+            bool reverse,
+            bool followMoveDirection)
+        {
+            if (!followMoveDirection)
+            {
+                return actor.FlattenRotation(
+                    incomingRotation, GetPathStartRotation(worldPoints, actor, reverse));
+            }
+
+            if (HasRotation(incomingRotation))
+                return incomingRotation;
+            return GetPathStartRotation(worldPoints, actor, reverse, true);
+        }
+
+        /// <summary>关闭时压到水平面；开启时保留坡度。方向过短时返回 fallback。</summary>
+        static Quaternion LookAlong(
+            PathMoveActor actor, Vector3 moveDirection, Quaternion fallback, bool followMoveDirection)
+        {
+            Vector3 aim = moveDirection;
+            if (!followMoveDirection)
+            {
+                aim.y = 0f;
+                if (actor != null)
+                    aim = actor.Flatten(moveDirection);
+            }
+
+            if (aim.sqrMagnitude < 1e-8f)
+                return fallback;
+
+            if (actor != null)
+                return actor.LookRotation(moveDirection, fallback, followMoveDirection);
+
+            return Quaternion.LookRotation(aim.normalized, Vector3.up);
+        }
+
+        static bool TrySegmentRotation(
+            PathMoveActor actor,
+            Vector3 segmentDirection,
+            Quaternion fallback,
+            bool followMoveDirection,
+            out Quaternion rotation)
+        {
+            Vector3 aim = followMoveDirection || actor == null
+                ? segmentDirection
+                : actor.Flatten(segmentDirection);
+            if (aim.sqrMagnitude <= 1e-4f)
+            {
+                rotation = fallback;
+                return false;
+            }
+
+            rotation = LookAlong(actor, segmentDirection, fallback, followMoveDirection);
+            return true;
+        }
 
         public static float EstimateDuration(
             PathMoveClipData data,
@@ -229,9 +301,9 @@ namespace NonsensicalKit.ScriptAnimation
 
             float rotSpeed = PathMoveModeUtility.ResolveRotateSpeed(data, actor);
             bool reverse = IsReverseFacing(data);
+            bool follow = FollowsMoveDirection(data);
 
-            Quaternion facing = actor.FlattenRotation(
-                incomingRotation, GetPathStartRotation(worldPoints, actor, reverse));
+            Quaternion facing = StartFacing(actor, worldPoints, incomingRotation, reverse, follow);
             int segments = worldPoints.Count - 1;
             float rotateTime = 0f;
             float moveTimeExact = 0f;
@@ -241,11 +313,9 @@ namespace NonsensicalKit.ScriptAnimation
                 moveTimeExact += Mathf.Max(0.01f, DurationUtility.TimeForDistance(Mathf.Max(segLen, 0f), speed));
 
                 Vector3 dir = FacingDirection(worldPoints[i + 1] - worldPoints[i], reverse);
-                Vector3 flat = actor.Flatten(dir);
-                if (flat.sqrMagnitude <= 1e-4f)
+                if (!TrySegmentRotation(actor, dir, facing, follow, out Quaternion endRot))
                     continue;
 
-                Quaternion endRot = actor.LookRotation(dir, facing);
                 float angle = Quaternion.Angle(facing, endRot);
                 if (angle > 1f)
                     rotateTime += DurationUtility.TimeForAngle(angle, rotSpeed);
@@ -263,16 +333,15 @@ namespace NonsensicalKit.ScriptAnimation
             float totalLen,
             float normalizedTime,
             Quaternion incomingRotation,
-            IList<float> pauseDurations = null)
+            IList<float> pauseDurations = null,
+            IList<Quaternion> faceRotations = null)
         {
             if (actor == null || data == null || worldPoints == null || worldPoints.Count == 0)
                 return;
 
             PathMoveMode mode = PathMoveModeUtility.ResolveMode(data, actor);
             float t = Mathf.Clamp01(normalizedTime);
-            AnimationCurve curve = data.MoveCurve != null && data.MoveCurve.length > 0
-                ? data.MoveCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.MoveCurve);
 
             switch (mode)
             {
@@ -285,7 +354,7 @@ namespace NonsensicalKit.ScriptAnimation
                 case PathMoveMode.FaceWhileMove:
                     SampleFaceWhileMove(
                         actor, data, worldPoints, accum, totalLen, t, curve, incomingRotation,
-                        pauseDurations);
+                        pauseDurations, faceRotations);
                     break;
 
                 default:
@@ -308,14 +377,14 @@ namespace NonsensicalKit.ScriptAnimation
             IList<float> pauseDurations)
         {
             Transform tr = actor.MoverTransform;
-            Quaternion rot = actor.FlattenRotation(incomingRotation, incomingRotation);
             float pauseSum = SumPauseDurations(pauseDurations);
 
             if (pauseSum <= 1e-6f || worldPoints.Count < 2 || totalLen < 1e-6f)
             {
                 float progress = curve.Evaluate(normalizedTime);
                 tr.position = PathQuery.SampleByNormalized(worldPoints, accum, totalLen, progress);
-                tr.rotation = rot;
+                tr.rotation = MoveOnlyRotation(
+                    actor, data, worldPoints, accum, totalLen, progress, incomingRotation);
                 return;
             }
 
@@ -326,11 +395,35 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (!TrySampleAlongPolylineWithPauses(
                     worldPoints, accum, totalLen, pauseDurations, speed, moveDuration, elapsed,
-                    curve, out Vector3 pos, out _))
+                    curve, out Vector3 pos, out float moveNormalized))
+            {
                 pos = worldPoints[worldPoints.Count - 1];
+                moveNormalized = 1f;
+            }
 
             tr.position = pos;
-            tr.rotation = rot;
+            tr.rotation = MoveOnlyRotation(
+                actor, data, worldPoints, accum, totalLen, moveNormalized, incomingRotation);
+        }
+
+        static Quaternion MoveOnlyRotation(
+            PathMoveActor actor,
+            PathMoveClipData data,
+            IList<Vector3> worldPoints,
+            IList<float> accum,
+            float totalLen,
+            float progress,
+            Quaternion incomingRotation)
+        {
+            if (!FollowsMoveDirection(data))
+                return actor.FlattenRotation(incomingRotation, incomingRotation);
+
+            Vector3 dir = PathQuery.MoveDirectionAtNormalized(worldPoints, accum, totalLen, progress);
+            if (dir.sqrMagnitude < 1e-8f)
+                return HasRotation(incomingRotation) ? incomingRotation : Quaternion.identity;
+
+            return LookAlong(
+                actor, FacingDirection(dir, IsReverseFacing(data)), incomingRotation, true);
         }
 
         static void SampleFaceWhileMove(
@@ -342,7 +435,8 @@ namespace NonsensicalKit.ScriptAnimation
             float normalizedTime,
             AnimationCurve curve,
             Quaternion incomingRotation,
-            IList<float> pauseDurations)
+            IList<float> pauseDurations,
+            IList<Quaternion> faceRotations)
         {
             Transform tr = actor.MoverTransform;
             float pauseSum = SumPauseDurations(pauseDurations);
@@ -352,7 +446,7 @@ namespace NonsensicalKit.ScriptAnimation
                 tr.position = PathQuery.SampleByNormalized(worldPoints, accum, totalLen, progress);
                 tr.rotation = EvaluateFaceWhileMoveRotation(
                     actor, data, worldPoints, accum, totalLen, normalizedTime, incomingRotation,
-                    pauseDurations);
+                    pauseDurations, faceRotations);
                 return;
             }
 
@@ -372,7 +466,7 @@ namespace NonsensicalKit.ScriptAnimation
             tr.position = pos;
             tr.rotation = EvaluateFaceWhileMoveRotation(
                 actor, data, worldPoints, accum, totalLen, moveNormalized, incomingRotation,
-                pauseDurations: null);
+                pauseDurations: null, faceRotations: faceRotations);
         }
 
         static bool TrySampleAlongPolylineWithPauses(
@@ -444,6 +538,45 @@ namespace NonsensicalKit.ScriptAnimation
             return true;
         }
 
+        /// <summary>
+        /// 把边走边转的朝向按全程均匀步长烘焙到 <paramref name="destination"/>。
+        /// 采样时按移动进度插值，避免每帧从起点重积最多 240 步。
+        /// </summary>
+        public static void BuildFaceWhileMoveRotations(
+            PathMoveActor actor,
+            PathMoveClipData data,
+            IList<Vector3> worldPoints,
+            IList<float> accum,
+            float totalLen,
+            Quaternion incomingRotation,
+            List<Quaternion> destination)
+        {
+            if (destination == null)
+                return;
+
+            destination.Clear();
+            if (actor == null || data == null)
+                return;
+
+            bool follow = FollowsMoveDirection(data);
+            bool reverse = IsReverseFacing(data);
+            Quaternion startFacing = StartFacing(
+                actor, worldPoints, incomingRotation, reverse, follow);
+            if (totalLen < 1e-6f || worldPoints == null || worldPoints.Count < 2)
+            {
+                destination.Add(startFacing);
+                return;
+            }
+
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.MoveCurve);
+            float speed = DurationUtility.SafeSpeed(data.MoveSpeed);
+            float moveDuration = Mathf.Max(0.01f, DurationUtility.TimeForDistance(totalLen, speed));
+            float degPerSec = PathMoveModeUtility.ResolveRotateSpeed(data, actor);
+            IntegrateFaceWhileMove(
+                actor, worldPoints, accum, totalLen, 1f, startFacing, follow, reverse,
+                curve, moveDuration, degPerSec, destination);
+        }
+
         public static Quaternion EvaluateFaceWhileMoveRotation(
             PathMoveActor actor,
             PathMoveClipData data,
@@ -452,56 +585,117 @@ namespace NonsensicalKit.ScriptAnimation
             float totalLen,
             float normalizedTime,
             Quaternion incomingRotation,
-            IList<float> pauseDurations = null)
+            IList<float> pauseDurations = null,
+            IList<Quaternion> faceRotations = null)
         {
-            Quaternion startFacing = actor.FlattenRotation(
-                incomingRotation, GetPathStartRotation(worldPoints, actor, IsReverseFacing(data)));
+            bool follow = FollowsMoveDirection(data);
+            bool reverse = IsReverseFacing(data);
+            Quaternion startFacing = StartFacing(
+                actor, worldPoints, incomingRotation, reverse, follow);
 
             if (totalLen < 1e-6f || worldPoints == null || worldPoints.Count < 2)
                 return startFacing;
 
-            AnimationCurve curve = data != null && data.MoveCurve != null && data.MoveCurve.length > 0
-                ? data.MoveCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
-
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data != null ? data.MoveCurve : null);
             float speed = data != null
                 ? DurationUtility.SafeSpeed(data.MoveSpeed)
                 : DurationUtility.SafeSpeed(2f);
             float moveDuration = Mathf.Max(0.01f, DurationUtility.TimeForDistance(totalLen, speed));
-            float degPerSec = PathMoveModeUtility.ResolveRotateSpeed(data, actor);
-            bool reverse = IsReverseFacing(data);
+            float endNt = MoveNormalizedAt(
+                worldPoints, accum, totalLen, normalizedTime, pauseDurations, speed, moveDuration, curve);
 
+            if (faceRotations != null && faceRotations.Count > 0)
+                return SampleBakedFaceRotation(faceRotations, endNt);
+
+            float degPerSec = PathMoveModeUtility.ResolveRotateSpeed(data, actor);
+            return IntegrateFaceWhileMove(
+                actor, worldPoints, accum, totalLen, endNt, startFacing, follow, reverse,
+                curve, moveDuration, degPerSec, record: null);
+        }
+
+        static float MoveNormalizedAt(
+            IList<Vector3> worldPoints,
+            IList<float> accum,
+            float totalLen,
+            float normalizedTime,
+            IList<float> pauseDurations,
+            float speed,
+            float moveDuration,
+            AnimationCurve curve)
+        {
             float pauseSum = SumPauseDurations(pauseDurations);
-            float endNt;
-            if (pauseSum > 1e-6f)
+            if (pauseSum <= 1e-6f)
+                return Mathf.Clamp01(normalizedTime);
+
+            float total = moveDuration + pauseSum;
+            float elapsed = Mathf.Clamp01(normalizedTime) * total;
+            TrySampleAlongPolylineWithPauses(
+                worldPoints, accum, totalLen, pauseDurations, speed, moveDuration, elapsed,
+                curve, out _, out float endNt);
+            return endNt;
+        }
+
+        static Quaternion SampleBakedFaceRotation(IList<Quaternion> samples, float moveNormalized)
+        {
+            int last = samples.Count - 1;
+            if (last <= 0)
+                return samples[0];
+
+            float x = Mathf.Clamp01(moveNormalized) * last;
+            int index = (int)x;
+            if (index >= last)
+                return samples[last];
+
+            float fraction = x - index;
+            if (fraction <= 1e-6f)
+                return samples[index];
+
+            return Quaternion.Slerp(samples[index], samples[index + 1], fraction);
+        }
+
+        static Quaternion IntegrateFaceWhileMove(
+            PathMoveActor actor,
+            IList<Vector3> worldPoints,
+            IList<float> accum,
+            float totalLen,
+            float endNt,
+            Quaternion startFacing,
+            bool follow,
+            bool reverse,
+            AnimationCurve curve,
+            float moveDuration,
+            float degPerSec,
+            List<Quaternion> record)
+        {
+            if (record != null)
             {
-                float total = moveDuration + pauseSum;
-                float elapsed = Mathf.Clamp01(normalizedTime) * total;
-                TrySampleAlongPolylineWithPauses(
-                    worldPoints, accum, totalLen, pauseDurations, speed, moveDuration, elapsed,
-                    curve, out _, out endNt);
+                record.Clear();
+                endNt = 1f;
+                record.Add(startFacing);
             }
-            else
-                endNt = Mathf.Clamp01(normalizedTime);
 
             int steps = Mathf.Clamp(Mathf.CeilToInt(moveDuration * 60f), 8, 240);
             Quaternion facing = startFacing;
             float prevNt = 0f;
+            float span = Mathf.Clamp01(endNt);
             for (int i = 1; i <= steps; i++)
             {
-                float nt = endNt * (i / (float)steps);
+                float nt = span * (i / (float)steps);
                 float dt = (nt - prevNt) * moveDuration;
                 prevNt = nt;
 
                 float p = curve.Evaluate(nt);
-                Vector3 dir = FacingDirection(
-                    PathQuery.TangentAtNormalized(worldPoints, accum, totalLen, p, Vector3.up),
-                    reverse);
-                if (dir.sqrMagnitude <= 1e-8f)
-                    continue;
+                Vector3 raw = follow
+                    ? PathQuery.MoveDirectionAtNormalized(worldPoints, accum, totalLen, p)
+                    : PathQuery.TangentAtNormalized(worldPoints, accum, totalLen, p, Vector3.up);
+                Vector3 dir = FacingDirection(raw, reverse);
+                if (dir.sqrMagnitude > 1e-8f)
+                {
+                    Quaternion look = actor.LookRotation(dir, facing, follow);
+                    facing = Quaternion.RotateTowards(facing, look, degPerSec * dt);
+                }
 
-                Quaternion look = actor.LookRotation(dir, facing);
-                facing = Quaternion.RotateTowards(facing, look, degPerSec * dt);
+                record?.Add(facing);
             }
 
             return facing;
@@ -522,9 +716,9 @@ namespace NonsensicalKit.ScriptAnimation
             float speed = DurationUtility.SafeSpeed(data.MoveSpeed);
             float rotSpeed = PathMoveModeUtility.ResolveRotateSpeed(data, actor);
             bool reverse = IsReverseFacing(data);
+            bool follow = FollowsMoveDirection(data);
 
-            Quaternion startFacing = actor.FlattenRotation(
-                incomingRotation, GetPathStartRotation(worldPoints, actor, reverse));
+            Quaternion startFacing = StartFacing(actor, worldPoints, incomingRotation, reverse, follow);
 
             int segmentCount = worldPoints.Count - 1;
             EnsureSegBuffers(segmentCount);
@@ -541,14 +735,12 @@ namespace NonsensicalKit.ScriptAnimation
                 sumMove += segMoveDur[i];
 
                 Vector3 dir = FacingDirection(worldPoints[i + 1] - worldPoints[i], reverse);
-                Vector3 flat = actor.Flatten(dir);
-                if (flat.sqrMagnitude <= 1e-4f)
+                if (!TrySegmentRotation(actor, dir, facing, follow, out Quaternion endRot))
                 {
                     segRotDur[i] = 0f;
                     continue;
                 }
 
-                Quaternion endRot = actor.LookRotation(dir, facing);
                 float angle = Quaternion.Angle(facing, endRot);
                 segRotDur[i] = angle > 1f ? DurationUtility.TimeForAngle(angle, rotSpeed) : 0f;
                 sumRot += segRotDur[i];
@@ -578,11 +770,9 @@ namespace NonsensicalKit.ScriptAnimation
                 Vector3 from = worldPoints[seg];
                 Vector3 to = worldPoints[seg + 1];
                 Vector3 dir = FacingDirection(to - from, reverse);
-                Vector3 flat = actor.Flatten(dir);
-
                 float rotDur = segRotDur[seg];
-                Quaternion endRot = flat.sqrMagnitude > 1e-4f
-                    ? actor.LookRotation(dir, rot)
+                Quaternion endRot = TrySegmentRotation(actor, dir, rot, follow, out Quaternion aimed)
+                    ? aimed
                     : rot;
 
                 if (elapsed < cursor + rotDur)
@@ -624,11 +814,9 @@ namespace NonsensicalKit.ScriptAnimation
             {
                 Vector3 lastDir = FacingDirection(
                     worldPoints[segmentCount] - worldPoints[segmentCount - 1], reverse);
-                Vector3 lastFlat = actor.Flatten(lastDir);
-                if (lastFlat.sqrMagnitude > 1e-4f)
-                    tr.rotation = actor.LookRotation(lastDir, rot);
-                else
-                    tr.rotation = rot;
+                tr.rotation = TrySegmentRotation(actor, lastDir, rot, follow, out Quaternion lastRot)
+                    ? lastRot
+                    : rot;
             }
             else
                 tr.rotation = rot;

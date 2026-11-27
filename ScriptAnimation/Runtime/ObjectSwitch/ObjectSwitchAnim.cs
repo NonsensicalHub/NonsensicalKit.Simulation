@@ -109,8 +109,10 @@ namespace NonsensicalKit.ScriptAnimation
                 if (go == null)
                     continue;
 
-                // 每帧强制写入，避免被其它系统改回后因 early-out 漏关
-                go.SetActive(i == index);
+                // 只在状态不一致时写。外部改动下一帧仍会被拉回，已一致则跳过 SetActive。
+                bool active = i == index;
+                if (go.activeSelf != active)
+                    go.SetActive(active);
             }
         }
 

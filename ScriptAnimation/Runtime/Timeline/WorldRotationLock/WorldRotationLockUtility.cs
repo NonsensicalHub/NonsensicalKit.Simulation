@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -12,6 +13,59 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     public static class WorldRotationLockUtility
     {
+        /// <summary>一条已绑定到当前车体的世界旋转锁定区间。</summary>
+        public struct ActorLockSpan
+        {
+            public double Start;
+            public double End;
+            public WorldRotationLockAnim Anim;
+            public WorldRotationLockClipData Data;
+        }
+
+        /// <summary>
+        /// 收集 Target 属于 <paramref name="actor"/> 层级的锁定区间。
+        /// 播放时缓存结果，避免每帧遍历全部轨道。
+        /// </summary>
+        public static void CollectActorLocks(
+            TimelineAsset timeline,
+            PlayableDirector director,
+            ScriptAnimActor actor,
+            List<ActorLockSpan> results)
+        {
+            if (results == null)
+                return;
+
+            results.Clear();
+            if (timeline == null || director == null || actor == null)
+                return;
+
+            Transform root = actor.transform;
+            foreach (TrackAsset track in timeline.GetOutputTracks())
+            {
+                var bound = director.GetGenericBinding(track) as WorldRotationLockAnim;
+                if (bound == null || bound.Target == null)
+                    continue;
+                if (!bound.Target.IsChildOf(root))
+                    continue;
+
+                foreach (TimelineClip clip in track.GetClips())
+                {
+                    if (clip == null || clip.asset is not WorldRotationLockClip lockAsset)
+                        continue;
+                    if (lockAsset.Data == null)
+                        continue;
+
+                    results.Add(new ActorLockSpan
+                    {
+                        Start = clip.start,
+                        End = clip.end,
+                        Anim = bound,
+                        Data = lockAsset.Data
+                    });
+                }
+            }
+        }
+
         /// <summary>
         /// 是否存在已启用、且 Target 属于车体轨 Actor 层级的 Lock，
         /// 与该车体 Clip 的时间范围重叠。

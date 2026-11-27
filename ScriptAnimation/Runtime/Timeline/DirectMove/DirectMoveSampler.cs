@@ -70,9 +70,7 @@ namespace NonsensicalKit.ScriptAnimation
 
             Transform tr = actor.MoverTransform;
             float t = Mathf.Clamp01(normalizedTime);
-            AnimationCurve curve = data.MoveCurve != null && data.MoveCurve.length > 0
-                ? data.MoveCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.MoveCurve);
 
             float progress = curve.Evaluate(t);
             tr.position = Vector3.LerpUnclamped(start, end, progress);

@@ -19,13 +19,14 @@ namespace NonsensicalKit.ScriptAnimation
         [NonSerialized] public readonly List<Vector3> CachedPoints = new List<Vector3>(32);
         [NonSerialized] public readonly List<float> CachedAccum = new List<float>(32);
         [NonSerialized] public readonly List<float> CachedPauses = new List<float>(32);
+        [NonSerialized] public readonly List<Quaternion> CachedFaceRotations = new List<Quaternion>(64);
         [NonSerialized] public float CachedTotalLen;
         /// <summary>路径第一段朝向（几何）。</summary>
         [NonSerialized] public Quaternion PathStartRotation;
         /// <summary>
         /// 开场朝向（前序 Clip 结束朝向；无前序时为组件 Home）。
-    /// 只在进入 Clip / seek 时解析一次并缓存。
-    /// </summary>
+        /// 进入 Clip 时解析一次并缓存。拖动播放头不重新解析。
+        /// </summary>
         [NonSerialized] public Quaternion IncomingRotation;
         [NonSerialized] public bool Resolved;
         [NonSerialized] public bool ResolveFailed;
@@ -40,6 +41,7 @@ namespace NonsensicalKit.ScriptAnimation
             CachedPoints.Clear();
             CachedAccum.Clear();
             CachedPauses.Clear();
+            CachedFaceRotations.Clear();
         }
 
         public override void OnBehaviourPlay(Playable playable, FrameData info)
@@ -90,6 +92,15 @@ namespace NonsensicalKit.ScriptAnimation
             IncomingRotation = ScriptAnimHomeResolver.ResolvePathMoveIncomingRotation(
                 timelineClip, actor, resolver, CachedPoints,
                 Data != null && Data.ReverseFacing);
+            if (PathMoveModeUtility.ResolveMode(Data, actor) == PathMoveMode.FaceWhileMove)
+            {
+                PathMoveSampler.BuildFaceWhileMoveRotations(
+                    actor, Data, CachedPoints, CachedAccum, CachedTotalLen,
+                    IncomingRotation, CachedFaceRotations);
+            }
+            else
+                CachedFaceRotations.Clear();
+
             IncomingResolved = true;
             return true;
         }

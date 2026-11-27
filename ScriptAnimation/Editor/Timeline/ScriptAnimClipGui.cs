@@ -9,17 +9,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 {
     static class ScriptAnimClipGui
     {
+        static int s_durationAssetId;
+        static int s_durationSignature;
+        static float s_cachedDuration;
+        static bool s_durationReady;
+
         public static void DrawDurationAlign(TimelineClip clip, Object binding, PlayableDirector director)
         {
             if (clip?.asset is not IDurationResolvable resolvable)
                 return;
 
-            float resolved = resolvable.ResolveDuration(new DurationResolveContext
-            {
-                TrackBinding = binding,
-                Resolver = director,
-                TimelineClip = clip
-            });
+            float resolved = ResolveDuration(resolvable, clip, binding, director);
             if (resolved < 0f)
                 return;
 
@@ -75,6 +75,43 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             return null;
+        }
+
+        static float ResolveDuration(
+            IDurationResolvable resolvable,
+            TimelineClip clip,
+            Object binding,
+            PlayableDirector director)
+        {
+            if (clip.asset is PathMoveClip path &&
+                binding is PathMoveActor actor &&
+                director != null)
+            {
+                int signature = PathMovePreviewSignature.ForInspector(path, clip, actor, director);
+                int assetId = path.GetInstanceID();
+                if (s_durationReady &&
+                    assetId == s_durationAssetId &&
+                    signature == s_durationSignature)
+                    return s_cachedDuration;
+
+                s_cachedDuration = resolvable.ResolveDuration(new DurationResolveContext
+                {
+                    TrackBinding = binding,
+                    Resolver = director,
+                    TimelineClip = clip
+                });
+                s_durationAssetId = assetId;
+                s_durationSignature = signature;
+                s_durationReady = true;
+                return s_cachedDuration;
+            }
+
+            return resolvable.ResolveDuration(new DurationResolveContext
+            {
+                TrackBinding = binding,
+                Resolver = director,
+                TimelineClip = clip
+            });
         }
     }
 }

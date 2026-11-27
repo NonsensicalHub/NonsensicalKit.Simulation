@@ -105,9 +105,7 @@ namespace NonsensicalKit.ScriptAnimation
         static float EvaluateProgress(RotateClipData data, float normalizedTime)
         {
             float t = Mathf.Clamp01(normalizedTime);
-            AnimationCurve curve = data.RotateCurve != null && data.RotateCurve.length > 0
-                ? data.RotateCurve
-                : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+            AnimationCurve curve = DurationUtility.CurveOrLinear(data.RotateCurve);
             return curve.Evaluate(t);
         }
     }
