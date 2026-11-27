@@ -247,11 +247,18 @@ namespace CineShot.Core
             m_FocusOutput.Apply(in state, in settings);
         }
 
+        public bool CanBlendToGameCamera
+        {
+            get { return m_GameVcam != null && m_HasPose; }
+        }
+
         public void BlendToGameCamera(float k)
         {
-            if (m_GameVcam == null || !m_HasPose)
+            if (!CanBlendToGameCamera)
                 return;
             Transform gameTr = m_GameVcam.transform;
+            if (gameTr == null)
+                return;
             CameraPose blended = m_LastPose;
             blended.Position = Vector3.Lerp(m_LastPose.Position, gameTr.position, k);
             blended.Rotation = Quaternion.Slerp(m_LastPose.Rotation, gameTr.rotation, k);

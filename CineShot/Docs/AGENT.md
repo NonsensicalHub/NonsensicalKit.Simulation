@@ -3,7 +3,7 @@
 > 给 Cursor Agent 读：实现结构、约束、易踩坑。改 `Packages/com.nonsensicallab.nonsensicalkit.simulation/CineShot/**` 或 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo/**` 前后都要读、要更新本文。
 > 给人看的用法在同目录 `使用说明.md`（字段含义、操作步骤都在那边，这里不重复）。桌面上的方案原稿不是实现真相，不要改它。
 
-最后维护：2026-11-19（CineDemo 迁到 NonsensicalSamples）
+最后维护：2026-11-26（游戏虚拟相机可选容错）
 
 ---
 
@@ -35,7 +35,7 @@ CineShot.Samples                    宿主 `Assets/NonsensicalSamples/Nonsensica
 
 C# 命名空间仍是 `CineShot.*`（`rootNamespace` 未改）。宿主 `CineShot.Samples` 程序集名不变，避免改演示场景里的序列化类型名。
 
-Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / CreateFocusOutput` 两个委托由 `OutputBootstrap`（编辑器 InitializeOnLoad + 运行时 SubsystemRegistration）和 `UrpBootstrap`（仅运行时）赋值。新增输出后端照这个模式注册，不要让 Core 引用后端。
+Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / CreateFocusOutput` 两个委托由 `OutputBootstrap`（编辑器 InitializeOnLoad + 运行时 SubsystemRegistration）和 `UrpBootstrap`（仅运行时）赋值。新增输出后端照这个模式注册，不要让 Core 引用后端。`AdapterCameraOutput.CreateFromComponent` 必须在同一物体上查找虚拟相机，不能只 `as`：检查器 `Component` 字段拖物体时存的是 `Transform`。
 
 ---
 
@@ -135,7 +135,7 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 - `Play(shot, t)` 任何状态都可调，**总是从 t 开始并丢弃续播点**。续播只走 `Resume`。
 - 输出默认取 `rig.Output`（Rig 重建适配器后仍有效）；带 `ICameraOutput` 的构造函数给测试用。
 - `CineShotPlayer` 只创建一次 `CinePlayer`，外部订阅的事件不会因 `Play` 丢失。
-- 交权混合由 `rig.BlendToGameCamera(k)` 逐帧插值到游戏虚拟相机位姿。
+- 交权混合由 `rig.BlendToGameCamera(k)` 逐帧插值到游戏虚拟相机位姿。未指定、已销毁或还没有位姿时混合时长视为 0，立刻 `SetControlling(false)`，不报错。
 
 ---
 
@@ -184,6 +184,18 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 ---
 
 ## 12. 变更记录（新在上）
+
+### 2026-11-26 游戏虚拟相机可选容错
+
+- `m_GameVcam` 可空，不是输出适配器的前置条件
+- 未指定或中途销毁时，打断/停止跳过交权混合，立刻交还控制
+- 检查器标「可选」；重建只绑输出虚拟相机，不强迫游戏相机是 Cinemachine 组件
+
+### 2026-11-26 输出适配器认同一物体上的虚拟相机
+
+- `m_OutputVcam` 是 `Component`。从层级拖物体时 Unity 存 `Transform`，`as CinemachineCamera` 会失败并落成 `NullCameraOutput`
+- `AdapterCameraOutput.CreateFromComponent` 在同一物体上 `GetComponent` CM3/CM2 虚拟相机
+- 检查器「重建输出适配器」先 `OutputBootstrap.Register()`，并把字段绑到真正的虚拟相机组件
 
 ### 2026-11-19 CineDemo 迁到 NonsensicalSamples
 

@@ -42,12 +42,17 @@ namespace CineShot.Output
             if (vcam == null)
                 return NullCameraOutput.Instance;
 
+            // 检查器 Component 字段拖物体时 Unity 存的是 Transform，不能只 as 虚拟相机类型
 #if CM_V3_OR_NEWER
             var cm3 = vcam as Unity.Cinemachine.CinemachineCamera;
+            if (cm3 == null)
+                cm3 = vcam.GetComponent<Unity.Cinemachine.CinemachineCamera>();
             if (cm3 != null)
                 return new AdapterCameraOutput(new CM3LensWriter(cm3));
 #elif CM_2_8_OR_NEWER
             var cm2 = vcam as Cinemachine.CinemachineVirtualCamera;
+            if (cm2 == null)
+                cm2 = vcam.GetComponent<Cinemachine.CinemachineVirtualCamera>();
             if (cm2 != null)
                 return new AdapterCameraOutput(new CM2LensWriter(cm2));
 #endif
