@@ -3,7 +3,7 @@
 > 给 Cursor Agent 读：实现结构、约束、易踩坑。改 `Packages/com.nonsensicallab.nonsensicalkit.simulation/CineShot/**` 或 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo/**` 前后都要读、要更新本文。
 > 给人看的用法在同目录 `使用说明.md`（字段含义、操作步骤都在那边，这里不重复）。桌面上的方案原稿不是实现真相，不要改它。
 
-最后维护：2026-11-26（游戏虚拟相机可选容错）
+最后维护：2026-11-30（编辑预览热路径：缓存 + 去掉每帧 QueuePlayerLoopUpdate）
 
 ---
 
@@ -48,7 +48,7 @@ Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / Cre
 | `Runtime/Core/Data/RigKind.cs` | `RigKind`、`FocusMode`、`ShotBlendMode`、`ShotOverrideMask` |
 | `Runtime/Core/Data/FocusSettings.cs` | `DofMode`、`FocusSettings`（含 `HyperfocalDistance`、`Sanitize`） |
 | `Runtime/Core/Data/EasingAsset.cs` / `CineSpline.cs` / `CineSequenceAsset.cs` | 缓动 LUT、弧长样条、分镜行 |
-| `Runtime/Core/Solvers/*` | `CameraPose`、`TargetSample`、`ShotContext`；九个静态求解类；`SolverDispatch` 表；`SolverMath` |
+| `Runtime/Core/Solvers/*` | `CameraPose`、`TargetSample`、`ShotContext`；九个静态求解类；`SolverDispatch` 表；`SolverMath`；`ShotPositionFit`（把世界机位反写回参数/起点） |
 | `Runtime/Core/Playables/` | `CineShotTrack`、`CineShotClip`（含 `BuildContext`）、`CineShotBehaviour`（只持 Clip）、`CineMixerBehaviour`、`ShotBlend` |
 | `Runtime/Core/Scene/CineShotRig.cs` | 目标采样（速度平滑）、`SubmitPose`（最小距离保护 + 焦点）、`BlendToGameCamera` |
 | `Runtime/Core/Player/` | `CinePlayer` 状态机、`CineShotPlayer` 组件 |
@@ -61,12 +61,14 @@ Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / Cre
 | `Editor/Inspectors/CinePropertyDrawers.cs` | RigParams（按机位换中文名）、FocusSettings、HandheldLayer、MatchPoint、**ShotOverride 分区面板**、StoryboardRow |
 | `Editor/Scene/CineShotSceneEditor.cs` | 编辑预览（与播放同一套求解/混合）、各机位手柄、`WriteRig`、`SaveClipToTemplate`、`RigLabel` |
 | `Editor/Windows/` | 镜头配置窗、镜头库、分镜表、能力报告 + `CineMenus` |
+| `Editor/Internal/ShotPositionClipboard.cs` | 镜头位置剪贴板（SessionState） |
+| `Editor/Internal/CineShotClipIndex.cs` | 当前 Timeline 片段按开拍排序的索引；同一编辑器节拍只建一次 |
 | `Editor/Internal/ShotLibrary.cs` | 模板缓存、搜索、`FindById`、`ShotField`（分镜行的资产选择框）、复制变体 |
 | `Editor/Timeline/ShotTrackLayer.cs` | 分镜表 → 轨道的增量铺轨 |
 | `Templates/Shots` | 九种机位主模板（`图库_*`），随包提供只读图库 |
 | `Assets/Resources/CineShot/Templates/Shots` | 镜头库新建 / 复制变体的可写目录（包路径不可写时回落到这里） |
 | `Assets/Resources/CineShot/Templates/Sequences` | 分镜表新建默认目录 |
-| `Tests/EditMode/SolverTests.cs` | 求解、混合、焦点、手持层单测；`Tests/PlayMode` 播放器状态机冒烟 |
+| `Tests/EditMode/SolverTests.cs` | 求解、混合、焦点、手持层单测；`ShotPositionFitTests.cs` 粘贴机位反解；`CineShotClipIndexTests.cs` 片段索引；`Tests/PlayMode` 播放器状态机冒烟 |
 
 演示在工程 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo`（不进包）：`Scenes/Demo_RigGallery.unity` 是全类型演示，`Scripts/CineDemoHUD.cs`、`Scripts/DemoHeroMotion.cs`。`CineShot.Samples` 按程序集名引用 `NonsensicalKit.CineShot.Core` 等，场景/时间轴按脚本 GUID 引用 `CineShotRig` / `CineShotPlayer` / `CineShotClip` / `CineShotTrack` / `ShotAsset`。其余 `Demo_5Shots / Demo_Perf_Baseline / Demo_MatchFrame / Demo_Compat_Smoke` 是早期场景，前两个的按钮绑着 HUD 的 `UiPlay/UiInterrupt/UiResume/UiStop`，删这些方法前先处理场景。
 
@@ -81,13 +83,15 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
        Rig.SampleLookAt / SampleFollow → TargetSample（带平滑速度）
        clip.BuildContext → SolverDispatch.Solve → 各片段独立位姿
   2. 选当前镜：ShotBlend.CompareActive（后开拍优先；开拍差 <1e-4s 比 priority）
-     选上一镜：其余里次优的；没有则用 latch（当前片段切换时记下的上一帧最终位姿，按 Clip 比较）
-  3. ShotBlend.Apply（进入阶段混合）→ ApplyMatch → 手持层 HandheldSolver.ApplyLayer
+     选上一镜：其余里次优的；没有则用 latch（当前片段切换时记下的上一帧最终位姿，按 Clip 比较）。重叠期间 latch 跟着上一镜最新位姿走，避免上一镜 weight 提前归零时抽回切镜那一帧。
+  3. ShotBlend.Apply（进入阶段混合）→ ApplyMatch → 轨道且非匹配帧则 `DollyTrackSolver.Aim`（从混后机位重新看目标）→ 手持层 HandheldSolver.ApplyLayer
   4. 焦点：Blend 且有上一镜时 LerpSettings；两边都固定距离才插值距离，否则中点前用上一镜的焦点来源
   5. Rig.SubmitPose：最小距离保护（被推开才重新对准）→ ICameraOutput.Apply → FocusSolver → IFocusOutput.Apply
 ```
 
-编辑预览（`CineShotSceneEditor`）复用同一套 `ApplyTo`、`BuildContext`、`SolverDispatch`、`ShotBlend`、`ApplyLayer`、`SubmitPose`。**改播放语义时必须同步预览**，否则 Scene 预览和播放不一致。
+编辑预览（`CineShotSceneEditor`）复用同一套 `ApplyTo`、`BuildContext`、`SolverDispatch`、`ShotBlend`、轨道 `DollyTrackSolver.Aim`、`ApplyLayer`、`SubmitPose`。**改播放语义时必须同步预览**，否则 Scene 预览和播放不一致。
+
+热路径约束：`BuildContext` 在播放头/选中/目标未变时复用；`CineShotClipIndex` 每节拍最多扫一遍片段；Scene GUI **不要** `ApplyPreview`（只画手柄）；`ApplyPreview` 仅在机位变化时推 `Camera.main` 并重绘 Game 视图，**禁止**每帧 `QueuePlayerLoopUpdate`（会把整条 Timeline 图跑一遍，clip 一多编辑器就卡）。硬切不要为了 Match 去扫上一条。
 
 目标采样：`CineShotRig` 按 (目标实例, 偏移) 各占一个槽（注视、跟随各 8 槽）。同一帧重复采样复用速度；dt≈0 保留旧速度；速度上限 12 m/s，指数平滑 τ=0.12s。这是为了修"多条片段同帧采样导致速度跳变 → 前馈抖动"，不要改回共用一个槽。
 
@@ -98,7 +102,9 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 求解器都是 `static class XxxSolver { static void Solve(in ShotContext, in RigParams, ref CameraPose) }`，由 `SolverDispatch.s_Table` 按 `RigKind` 下标索引（静态构造里断言长度）。**新增机位**：加枚举值（追加在末尾，序列化是整数）→ 写求解类 → 加入表 → `RigParams.DefaultFor` → `RigParamsDrawer.LabelsFor/Hint` → `CineShotSceneEditor.RigLabel` 和手柄 → `CineShotClipEditor.RigMark` → 模板 → 本文与使用说明。
 
 - 瞄准统一走 `SolverMath.AimWithComposition`：先看目标 → 按构图偏移挪机位 → 再看一次。注视缺省回退跟随。
-- 轨道 / 样条只认注视（无注视才用跟随），前馈只在目标速度 >0.5 m/s 时生效（`ShouldPredict`），避免同绑一物时两个偏移抢瞄。
+- `SolverMath.Anchor` **只认跟随**，不回退注视。静态 / 手持 / 过肩 / 推拉无跟随时机位相对世界原点，只转向。要整机跟着注视点走，把跟随和注视绑成同一个物体。Scene 预览的 `PreviewContext.Anchor` 同样只认跟随。
+- 轨道只认注视（无注视才用跟随），**不做速度前馈**。切镜后位置仍可混合，朝向必须从混后机位 `DollyTrackSolver.Aim`，不能 Slerp 两段 LookRotation（会抄近路，目标一停前馈还会整段抽回）。样条仍用 `ShouldPredict`（速度 >0.5 m/s）。
+- 不要把轨道的 Aim 套到摇镜 / 静态偏航俯仰 / 过肩 / 手持机位上：那些朝向就是求解结果。
 - 手持机位不能复用 `StaticSolver`：Static 的 P0/P1 是偏航俯仰，手持里是振幅频率。
 - 手持层只用 `HandheldSolver.ApplyLayer`（抖动 + 重新对准 + Dutch 叠加），不要调会重置基座的 `Solve`。
 - 摇臂有跟随时 A/B 是相对偏移（历史上已经迁移过一次数据，不要再跑"减跟随位置"的迁移）。
@@ -142,6 +148,7 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 ## 9. 编辑器约定
 
 - 片段检查器：镜头资产下拉 → 片段覆写 → 注视/跟随 → 转场（含匹配贴住）→ 匹配预览/修改 → 样条/摇镜 → 分镜铺轨（折叠）。焦点只在覆写里改。
+- 镜头配置窗「复制/粘贴镜头位置」：剪贴板是世界坐标；粘贴语义见 `ShotPositionFit`。不要改成整段平移路径或写朝向。
 - 覆写面板：外框与每个分区都用 `GUI.Box(..., EditorStyles.helpBox)`，标题是普通 `EditorGUI.Foldout`（不要 foldoutHeader 底纹、不要编号），右侧 miniLabel 状态，按钮「覆写 / 模板」，开覆写时 Seed 拷模板值。三块：运镜 / 画面 / 其它（含匹配帧锚点）。改覆写默认不写模板。
 - 说明文案集中在 `CineTips`，展示用字段旁问号（`CineHelp`）+ tooltip，状态用 miniLabel。不要堆 `MessageType.Info` 长 HelpBox。
 - SessionState：`CineShot.FollowPlayhead`、`CineShot.WriteClip`（默认 true = 写片段覆写）、`CineShot.ManualTime`、`CineShot.Override.Fold.*`。
@@ -184,6 +191,33 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 ---
 
 ## 12. 变更记录（新在上）
+
+### 2026-11-30 编辑预览热路径
+
+- 根因：`OnEditorUpdate` + 每次 Scene GUI 都 `BuildContext`（全轨 `GetClips`）并 `QueuePlayerLoopUpdate`/`RepaintGameViews`。clip 变多后转 Scene 或刷 Timeline 会卡。
+- `CineShotClipIndex` 按开拍排序，覆盖查找 O(log n)；同一节拍只建一次。
+- `BuildContext` 缓存；Scene GUI 只画线框/手柄；机位没变不推相机、不踢播放循环。
+- 硬切不再扫/解上一条；叠化只在窗口内解上一条。片段检查器镜头下拉改走 `ShotLibrary` 缓存。
+- 测试：`CineShotClipIndexTests` 覆盖重叠选镜与 200 条顺序查找。
+
+### 2026-11-30 镜头配置复制/粘贴机位
+
+- 配置窗三个按钮：复制当前位置、复制序列尾帧、粘贴。剪贴板只存世界坐标和朝向提示（朝向不写回）。
+- `ShotPositionFit`：静态/过肩/手持/默认摇镜反解位置参数；轨道/摇臂/推拉/环绕/样条/高级摇镜只改进起点。粘贴走 `WriteRig` 撤回；样条改 `knots[0]`。
+- 测试：各机位反解后 t=0 机位贴住、路径机位不改终点/速度槽。
+
+### 2026-11-27 跟随才带动平移
+
+- `Anchor` 不再回退到注视点。静态 / 手持 / 过肩 / 推拉与轨道/环绕等一致：不绑跟随就不平移。
+- Scene 预览锚点同步；要整机跟着走，注视和跟随绑同一物体。
+- 测试：无跟随时机位不随注视点动；有跟随时静态随机位平移。
+
+### 2026-11-27 轨道切镜后低头、不盯注视点
+
+- 混轨对轨道在位置混合之后从混后机位重新 `DollyTrackSolver.Aim`（匹配帧除外）。Scene 预览同步。
+- 轨道求解不再读 P0 前馈。目标停下时前馈点会整段抽回，俯仰往下抖；检查器也不再显示该槽。样条 P2 前馈未改。
+- 重叠期间 latch 跟随上一镜最新位姿，避免上一镜 weight 提前归零时抽回切镜帧。
+- 测试：大前馈仍盯注视点；Slerp 混朝向会偏离目标、Aim 后对齐；样条移动目标仍前馈。
 
 ### 2026-11-26 游戏虚拟相机可选容错
 

@@ -13,10 +13,9 @@ namespace CineShot.Core
 
         public static Vector3 Anchor(in ShotContext ctx)
         {
+            // 只认跟随。注视点移动不带动锚点；要整机跟着走，把跟随和注视绑成同一个物体。
             if (ctx.Follow.Valid)
                 return ctx.Follow.Position;
-            if (ctx.LookAt.Valid)
-                return ctx.LookAt.Position;
             return Vector3.zero;
         }
 

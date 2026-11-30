@@ -20,14 +20,21 @@ namespace CineShot.Core
             float u = SolverMath.NormalizedTime(in ctx);
             float eased = u * u * (3f - 2f * u);
             pose.Position = PointOnTrack(in p, eased);
+            Aim(in ctx, ref pose);
+            pose.Dutch = p.P3;
+        }
+
+        /// <summary>
+        /// 从当前机位盯住注视点（无注视则跟随）。不改 Dutch。
+        /// 轨道不做速度前馈：目标一停，前馈点会被整段抽回，俯仰会往下掉。
+        /// </summary>
+        public static void Aim(in ShotContext ctx, ref CameraPose pose)
+        {
             TargetSample look = ctx.LookAt.Valid ? ctx.LookAt : ctx.Follow;
-            if (SolverMath.ShouldPredict(in look, p.P0))
-                look.Position = SolverMath.Predict(in look, p.P0);
             var lookCtx = ctx;
             lookCtx.LookAt = look;
             lookCtx.Follow = default(TargetSample);
             SolverMath.AimWithComposition(in lookCtx, ref pose, 0f, 0f);
-            pose.Dutch = p.P3;
         }
 
         public static void TrackFrame(Vector3 a, Vector3 b, out Vector3 along, out Vector3 side, out Vector3 up)

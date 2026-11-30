@@ -252,6 +252,85 @@ namespace CineShot.Tests
         }
 
         [Test]
+        public void Dolly_AlwaysAimsAtLookAt_IgnoringLookAheadParam()
+        {
+            var p = RigParams.DefaultFor(RigKind.DollyTrack);
+            p.A = new Vector3(0f, 8f, -4f);
+            p.B = new Vector3(6f, 7.2f, -4f);
+            p.P0 = 5.75f;
+            p.P1 = 0f;
+            p.P2 = 0f;
+            var target = new Vector3(3f, 1.2f, 0f);
+            var ctx = new ShotContext
+            {
+                LocalTime = 1.2f,
+                Duration = 5.7f,
+                LookAt = new TargetSample
+                {
+                    Position = target,
+                    Velocity = Vector3.forward * 2f,
+                    Valid = true
+                }
+            };
+            var pose = CameraPose.Identity;
+            DollyTrackSolver.Solve(in ctx, in p, ref pose);
+            Vector3 to = (target - pose.Position).normalized;
+            Assert.Greater(Vector3.Dot(pose.Rotation * Vector3.forward, to), 0.999f);
+        }
+
+        [Test]
+        public void Dolly_ReAimAfterBlendKeepsLookAt()
+        {
+            var target = new Vector3(161.24f, 9.786f, -134.426f);
+            var from = CameraPose.Identity;
+            from.Position = new Vector3(161.27f, 11.885f, -132.221f);
+            from.Rotation = Quaternion.LookRotation((target - from.Position).normalized, Vector3.up);
+            var current = CameraPose.Identity;
+            current.Position = new Vector3(158.161f, 10.923f, -134.797f);
+            current.Rotation = Quaternion.LookRotation((target - current.Position).normalized, Vector3.up);
+
+            var mixed = CameraPose.Lerp(from, current, 0.5f);
+            float mixedError = Vector3.Angle(mixed.Rotation * Vector3.forward, (target - mixed.Position).normalized);
+            Assert.Greater(mixedError, 2f);
+
+            var ctx = new ShotContext
+            {
+                LookAt = new TargetSample { Position = target, Valid = true }
+            };
+            DollyTrackSolver.Aim(in ctx, ref mixed);
+            float aimedError = Vector3.Angle(mixed.Rotation * Vector3.forward, (target - mixed.Position).normalized);
+            Assert.Less(aimedError, 0.05f);
+        }
+
+        [Test]
+        public void Spline_StillPredictsWhenMoving()
+        {
+            var origin = new Vector3(1f, 1.6f, 0f);
+            var p = RigParams.DefaultFor(RigKind.SplineDolly);
+            p.A = new Vector3(-2f, 1.6f, -3f);
+            p.B = new Vector3(2f, 1.6f, -3f);
+            p.P2 = 0.5f;
+            var ctx = new ShotContext
+            {
+                LocalTime = 0.5f,
+                Duration = 2f,
+                LookAt = new TargetSample
+                {
+                    Position = origin,
+                    Velocity = Vector3.forward * 2f,
+                    Valid = true
+                }
+            };
+            var pose = CameraPose.Identity;
+            SplineDollySolver.Solve(in ctx, in p, ref pose);
+            Vector3 predicted = origin + Vector3.forward;
+            Vector3 toPredicted = (predicted - pose.Position).normalized;
+            Vector3 toOrigin = (origin - pose.Position).normalized;
+            Assert.Greater(Vector3.Dot(pose.Rotation * Vector3.forward, toPredicted), 0.999f);
+            Assert.Less(Vector3.Dot(pose.Rotation * Vector3.forward, toOrigin), 0.999f);
+        }
+
+        [Test]
         public void ShotOverride_ResolveMatchPoint_UsesMask()
         {
             var shot = ScriptableObject.CreateInstance<ShotAsset>();
@@ -265,6 +344,68 @@ namespace CineShot.Tests
             over.mask = ShotOverrideMask.None;
             Assert.AreEqual(Vector3.right, over.ResolveMatchPoint(shot).position);
             UnityEngine.Object.DestroyImmediate(shot);
+        }
+
+        [Test]
+        public void Anchor_UsesFollowOnly()
+        {
+            var ctx = new ShotContext
+            {
+                LookAt = new TargetSample { Position = Vector3.one * 10f, Valid = true }
+            };
+            Assert.AreEqual(Vector3.zero, SolverMath.Anchor(in ctx));
+            ctx.Follow = new TargetSample { Position = Vector3.right * 3f, Valid = true };
+            Assert.AreEqual(Vector3.right * 3f, SolverMath.Anchor(in ctx));
+        }
+
+        [Test]
+        public void BodyRigs_LookAtOnlyDoesNotTranslate()
+        {
+            var lookA = new TargetSample { Position = new Vector3(0f, 1.6f, 0f), Valid = true };
+            var lookB = new TargetSample { Position = new Vector3(8f, 2f, 5f), Valid = true };
+            var kinds = new[] { RigKind.Static, RigKind.Handheld, RigKind.Shoulder, RigKind.PushPull };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                RigKind kind = kinds[i];
+                CameraPose a = SolveBody(kind, lookA, default(TargetSample));
+                CameraPose b = SolveBody(kind, lookB, default(TargetSample));
+                Assert.AreEqual(a.Position, b.Position, kind + " 无跟随时注视点移动不应带动机位");
+                Assert.Greater(Vector3.Dot(a.Rotation * Vector3.forward, (lookA.Position - a.Position).normalized), 0.99f, kind.ToString());
+                Assert.Greater(Vector3.Dot(b.Rotation * Vector3.forward, (lookB.Position - b.Position).normalized), 0.99f, kind.ToString());
+            }
+        }
+
+        [Test]
+        public void Static_TranslatesWhenFollowBound()
+        {
+            var look = new TargetSample { Position = new Vector3(0f, 1.6f, 0f), Valid = true };
+            var followA = new TargetSample { Position = Vector3.zero, Rotation = Quaternion.identity, Valid = true };
+            var followB = new TargetSample { Position = new Vector3(4f, 0f, 2f), Rotation = Quaternion.identity, Valid = true };
+            CameraPose a = SolveBody(RigKind.Static, look, followA);
+            CameraPose b = SolveBody(RigKind.Static, look, followB);
+            Assert.AreEqual(followB.Position - followA.Position, b.Position - a.Position);
+        }
+
+        static CameraPose SolveBody(RigKind kind, TargetSample look, TargetSample follow)
+        {
+            var ctx = new ShotContext
+            {
+                LocalTime = 0.5f,
+                Duration = 4f,
+                LookAt = look,
+                Follow = follow,
+                Seed = 1
+            };
+            var p = RigParams.DefaultFor(kind);
+            if (kind == RigKind.Handheld)
+            {
+                p.P0 = 0f;
+                p.P2 = 0f;
+                p.P3 = 0f;
+            }
+            var pose = CameraPose.Identity;
+            SolverDispatch.Solve(kind, in ctx, in p, ref pose);
+            return pose;
         }
     }
 }

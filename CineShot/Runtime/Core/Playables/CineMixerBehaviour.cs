@@ -19,6 +19,7 @@ namespace CineShot.Core
             public Transform FocusTarget;
             public TargetSample LookAt;
             public TargetSample Follow;
+            public Vector3 Composition;
             public HandheldLayer Handheld;
             public int Priority;
         }
@@ -92,6 +93,7 @@ namespace CineShot.Core
                     FocusTarget = lookTr != null ? lookTr : followTr,
                     LookAt = look,
                     Follow = follow,
+                    Composition = composition,
                     Handheld = clip.overrides.ResolveHandheld(shot),
                     Priority = clip.overrides.ResolvePriority(shot)
                 };
@@ -138,6 +140,10 @@ namespace CineShot.Core
                 overlap = (m_Solved[previous].Start + m_Solved[previous].Duration) - active.Start;
                 if (overlap > 0.01d)
                     m_HeldOverlap = overlap;
+                // 重叠期间记下上一镜最新位姿。上一镜 weight 提前掉到 0 时，
+                // 不能退回切镜那一帧的 latch，否则会往旧朝向抽一下。
+                m_LatchPose = m_Solved[previous].Pose;
+                m_HasLatch = true;
             }
             else
                 overlap = m_HeldOverlap;
@@ -162,8 +168,14 @@ namespace CineShot.Core
                 LocalTime = (float)directorTime,
                 Seed = active.Shot.Seed,
                 LookAt = active.LookAt,
-                Follow = active.Follow
+                Follow = active.Follow,
+                CompositionOffset = active.Composition
             };
+            // 轨道：位置可以混，朝向必须从混后机位重新看目标。
+            // Slerp 两段 LookRotation 会抄近路低头，看起来像切进来之后往下抖。
+            // 匹配帧要贴住锚点朝向，不要在这里改写。
+            if (active.Shot.rigKind == RigKind.DollyTrack && active.Clip.blendMode != ShotBlendMode.MatchFrame)
+                DollyTrackSolver.Aim(in aimCtx, ref blended);
             if (active.Handheld.enabled)
                 HandheldSolver.ApplyLayer(in aimCtx, in active.Handheld.parameters, ref blended);
 

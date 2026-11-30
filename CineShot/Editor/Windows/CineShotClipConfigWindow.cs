@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CineShot.Core;
 using UnityEditor;
+using UnityEditor.Timeline;
 using UnityEditor.Timeline.Actions;
 using UnityEngine;
 using UnityEngine.Timeline;
@@ -10,6 +11,9 @@ namespace CineShot.Editor
     public sealed class CineShotClipConfigWindow : EditorWindow
     {
         Vector2 m_Scroll;
+        static string s_PoseNote;
+        double m_LastPlayhead = double.NaN;
+        int m_LastClipId;
 
         void OnEnable()
         {
@@ -26,6 +30,14 @@ namespace CineShot.Editor
 
         void OnInspectorUpdate()
         {
+            var clip = TimelineEditor.selectedClip;
+            int id = clip != null ? clip.GetHashCode() : 0;
+            var director = TimelineEditor.inspectedDirector;
+            double t = director != null ? director.time : 0d;
+            if (id == m_LastClipId && System.Math.Abs(t - m_LastPlayhead) < 1e-6d)
+                return;
+            m_LastClipId = id;
+            m_LastPlayhead = t;
             Repaint();
         }
 
@@ -86,6 +98,8 @@ namespace CineShot.Editor
             if (GUILayout.Button("保存至模板"))
                 CineShotSceneEditor.SaveClipToTemplate(ctx);
 
+            DrawPoseClipboard(ctx);
+
             DrawBlend(ctx);
             DrawParamSliders(ctx);
             if (ctx.Rig == null)
@@ -97,6 +111,48 @@ namespace CineShot.Editor
         {
             EditorGUILayout.EndScrollView();
             EditorGUIUtility.labelWidth = previousLabel;
+        }
+
+        static void DrawPoseClipboard(CineShotSceneEditor.PreviewContext ctx)
+        {
+            EditorGUILayout.Space(4f);
+            EditorGUILayout.LabelField("镜头位置", EditorStyles.boldLabel);
+            if (GUILayout.Button(new GUIContent("复制镜头当前位置", CineTips.CopyCurrentPose)))
+            {
+                ShotPositionClipboard.Set(in ctx.Pose);
+                s_PoseNote = null;
+            }
+            if (GUILayout.Button(new GUIContent("复制当前序列尾帧镜头位置", CineTips.CopySequenceEndPose)))
+            {
+                CameraPose pose;
+                if (CineShotSceneEditor.TryEvaluateLastClipPose(ctx, out pose))
+                {
+                    ShotPositionClipboard.Set(in pose);
+                    s_PoseNote = null;
+                }
+                else
+                    s_PoseNote = "当前 Timeline 没有可解算的 CineShot 片段";
+            }
+
+            var clip = ShotPositionClipboard.Get();
+            EditorGUI.BeginDisabledGroup(clip == null || !clip.valid);
+            if (GUILayout.Button(new GUIContent("粘贴镜头位置", CineTips.PastePose)))
+            {
+                Quaternion rot = clip.rotation;
+                if (rot.x == 0f && rot.y == 0f && rot.z == 0f && rot.w == 0f)
+                    rot = Quaternion.identity;
+                if (CineShotSceneEditor.PasteShotPosition(ctx, clip.position, rot, "粘贴镜头位置"))
+                    s_PoseNote = null;
+            }
+            EditorGUI.EndDisabledGroup();
+
+            CineSpline cameraSpline = ctx.Clip != null ? ctx.Clip.cameraSpline : null;
+            string mode = ShotPositionFit.PositionIsAuthored(ctx.Shot.rigKind, in ctx.Params, cameraSpline)
+                ? "粘贴将写入位置参数"
+                : "粘贴将只改起点";
+            EditorGUILayout.LabelField(ShotPositionClipboard.Format(clip) + "  ·  " + mode, EditorStyles.miniLabel);
+            if (!string.IsNullOrEmpty(s_PoseNote))
+                EditorGUILayout.LabelField(s_PoseNote, EditorStyles.miniLabel);
         }
 
         static void DrawBlend(CineShotSceneEditor.PreviewContext ctx)
