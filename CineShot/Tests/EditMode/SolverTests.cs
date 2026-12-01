@@ -293,13 +293,38 @@ namespace CineShot.Tests
             float mixedError = Vector3.Angle(mixed.Rotation * Vector3.forward, (target - mixed.Position).normalized);
             Assert.Greater(mixedError, 2f);
 
-            var ctx = new ShotContext
-            {
-                LookAt = new TargetSample { Position = target, Valid = true }
-            };
-            DollyTrackSolver.Aim(in ctx, ref mixed);
+            var look = new TargetSample { Position = target, Valid = true };
+            var ctx = new ShotContext { LookAt = look };
+            var p = RigParams.DefaultFor(RigKind.DollyTrack);
+            var fromAim = SolverMath.CaptureBlendAim(RigKind.DollyTrack, in p, in look, default(TargetSample));
+            SolverMath.ReAimAfterBlend(
+                ShotBlendMode.Blend, RigKind.DollyTrack, in p, ref ctx, 0.5f, in fromAim, ref mixed);
             float aimedError = Vector3.Angle(mixed.Rotation * Vector3.forward, (target - mixed.Position).normalized);
             Assert.Less(aimedError, 0.05f);
+        }
+
+        [Test]
+        public void DollyBlend_LookAtLerpsInsteadOfHardCut()
+        {
+            var lookA = new TargetSample { Position = new Vector3(0f, 1.6f, 0f), Valid = true };
+            var lookB = new TargetSample { Position = new Vector3(8f, 1.6f, 0f), Valid = true };
+            var p = RigParams.DefaultFor(RigKind.DollyTrack);
+            var from = CameraPose.Identity;
+            var current = CameraPose.Identity;
+            var ctxA = new ShotContext { LocalTime = 0f, Duration = 2f, LookAt = lookA };
+            var ctxB = new ShotContext { LocalTime = 0f, Duration = 2f, LookAt = lookB };
+            DollyTrackSolver.Solve(in ctxA, in p, ref from);
+            DollyTrackSolver.Solve(in ctxB, in p, ref current);
+            var mixed = CameraPose.Lerp(from, current, 0.5f);
+            var ctx = new ShotContext { LookAt = lookB };
+            var fromAim = SolverMath.CaptureBlendAim(RigKind.DollyTrack, in p, in lookA, default(TargetSample));
+            SolverMath.ReAimAfterBlend(
+                ShotBlendMode.Blend, RigKind.DollyTrack, in p, ref ctx, 0.5f, in fromAim, ref mixed);
+
+            Vector3 midAim = Vector3.Lerp(lookA.Position, lookB.Position, 0.5f);
+            Vector3 fwd = mixed.Rotation * Vector3.forward;
+            Assert.Less(Vector3.Angle(fwd, midAim - mixed.Position), 0.5f);
+            Assert.Greater(Vector3.Angle(fwd, lookB.Position - mixed.Position), 2f);
         }
 
         [Test]
@@ -384,6 +409,134 @@ namespace CineShot.Tests
             CameraPose a = SolveBody(RigKind.Static, look, followA);
             CameraPose b = SolveBody(RigKind.Static, look, followB);
             Assert.AreEqual(followB.Position - followA.Position, b.Position - a.Position);
+        }
+
+        [Test]
+        public void SameLookAndFollow_WorldMoveKeepsTargetStableInCamera()
+        {
+            var lookOffset = new Vector3(0f, 1.6f, 0f);
+            var followA = new TargetSample { Position = Vector3.zero, Rotation = Quaternion.identity, Valid = true };
+            var lookA = new TargetSample { Position = lookOffset, Rotation = Quaternion.identity, Valid = true };
+            var delta = new Vector3(5f, 0f, 3f);
+            var followB = new TargetSample { Position = followA.Position + delta, Rotation = Quaternion.identity, Valid = true };
+            var lookB = new TargetSample { Position = lookA.Position + delta, Rotation = Quaternion.identity, Valid = true };
+            CameraPose a = SolveBody(RigKind.Static, lookA, followA);
+            CameraPose b = SolveBody(RigKind.Static, lookB, followB);
+            Assert.AreEqual(delta, b.Position - a.Position);
+            Vector3 localA = Quaternion.Inverse(a.Rotation) * (lookA.Position - a.Position);
+            Vector3 localB = Quaternion.Inverse(b.Rotation) * (lookB.Position - b.Position);
+            Assert.AreEqual(localA.x, localB.x, 1e-4f);
+            Assert.AreEqual(localA.y, localB.y, 1e-4f);
+            Assert.AreEqual(localA.z, localB.z, 1e-4f);
+        }
+
+        [Test]
+        public void SameSubjectBlend_ReAimKeepsLookAt()
+        {
+            var look = new TargetSample { Position = new Vector3(0f, 1.6f, 0f), Valid = true };
+            var follow = new TargetSample { Position = Vector3.zero, Rotation = Quaternion.identity, Valid = true };
+            var p = RigParams.DefaultFor(RigKind.Static);
+            var current = SolveBody(RigKind.Static, look, follow);
+            var from = CameraPose.Identity;
+            from.Position = current.Position + Vector3.right * 2f;
+            from.Rotation = Quaternion.LookRotation((look.Position - from.Position).normalized, Vector3.up);
+            var mixed = CameraPose.Lerp(from, current, 0.4f);
+            var ctx = new ShotContext
+            {
+                LookAt = look,
+                Follow = follow,
+                CompositionOffset = Vector3.zero
+            };
+            var fromAim = SolverMath.CaptureBlendAim(RigKind.Static, in p, in look, in follow);
+            SolverMath.ReAimAfterBlend(
+                ShotBlendMode.Blend, RigKind.Static, in p, ref ctx, 0.4f, in fromAim, ref mixed);
+            Vector3 to = (look.Position - mixed.Position).normalized;
+            Assert.Greater(Vector3.Dot(mixed.Rotation * Vector3.forward, to), 0.995f);
+        }
+
+        [Test]
+        public void StaticBlend_LookAtLerpsInsteadOfHardCut()
+        {
+            var lookA = new TargetSample { Position = new Vector3(0f, 1.6f, 0f), Valid = true };
+            var lookB = new TargetSample { Position = new Vector3(8f, 1.6f, 0f), Valid = true };
+            var follow = default(TargetSample);
+            CameraPose from = SolveBody(RigKind.Static, lookA, follow);
+            CameraPose current = SolveBody(RigKind.Static, lookB, follow);
+            var mixed = CameraPose.Lerp(from, current, 0.5f);
+            var p = RigParams.DefaultFor(RigKind.Static);
+            var ctx = new ShotContext { LookAt = lookB, CompositionOffset = Vector3.zero };
+            var fromAim = SolverMath.CaptureBlendAim(RigKind.Static, in p, in lookA, in follow);
+            SolverMath.ReAimAfterBlend(
+                ShotBlendMode.Blend, RigKind.Static, in p, ref ctx, 0.5f, in fromAim, ref mixed);
+
+            Vector3 midAim = Vector3.Lerp(lookA.Position, lookB.Position, 0.5f);
+            Vector3 toMid = (midAim - mixed.Position).normalized;
+            Vector3 toIncoming = (lookB.Position - mixed.Position).normalized;
+            Assert.Greater(Vector3.Dot(mixed.Rotation * Vector3.forward, toMid), 0.995f);
+            Assert.Less(Vector3.Dot(mixed.Rotation * Vector3.forward, toIncoming), 0.98f);
+        }
+
+        [Test]
+        public void LiveFrame_SameLookAndFollow_UsesLatestTargetPosition()
+        {
+            var rigGo = new GameObject("CineShotRigTest");
+            var targetGo = new GameObject("Hero");
+            var shot = ScriptableObject.CreateInstance<ShotAsset>();
+            var clip = ScriptableObject.CreateInstance<CineShotClip>();
+            try
+            {
+                var rig = rigGo.AddComponent<CineShotRig>();
+                Transform target = targetGo.transform;
+                shot.rigKind = RigKind.Static;
+                shot.rigParams = RigParams.DefaultFor(RigKind.Static);
+                shot.targetBinding = TargetBinding.LookAtDefault;
+                clip.shot = shot;
+                clip.blendMode = ShotBlendMode.Cut;
+
+                var input = new CineShotRig.LiveClipInput
+                {
+                    Clip = clip,
+                    Shot = shot,
+                    RigParams = shot.rigParams,
+                    Fov = 40f,
+                    Near = 0.1f,
+                    Far = 1000f,
+                    FocusMode = FocusMode.None,
+                    FocusHint = 10f,
+                    FocusSettings = FocusSettings.Default,
+                    LookTr = target,
+                    FollowTr = target,
+                    LookOffset = new Vector3(0f, 1.6f, 0f),
+                    FollowOffset = Vector3.zero,
+                    Local = 0.5d,
+                    Start = 0d,
+                    Duration = 4d
+                };
+
+                target.position = Vector3.zero;
+                rig.BeginLiveFrame();
+                rig.PushLiveClip(in input);
+                rig.EvaluateLiveFrame(0.02f);
+                Vector3 p0 = rig.LastPose.Position;
+
+                target.position = new Vector3(4f, 0f, 2f);
+                rig.BeginLiveFrame();
+                rig.PushLiveClip(in input);
+                rig.EvaluateLiveFrame(0.02f);
+                Vector3 p1 = rig.LastPose.Position;
+
+                Assert.AreEqual(new Vector3(4f, 0f, 2f), p1 - p0);
+                Vector3 look = target.TransformPoint(input.LookOffset);
+                Vector3 to = (look - p1).normalized;
+                Assert.Greater(Vector3.Dot(rig.LastPose.Rotation * Vector3.forward, to), 0.995f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigGo);
+                Object.DestroyImmediate(targetGo);
+                Object.DestroyImmediate(clip);
+                Object.DestroyImmediate(shot);
+            }
         }
 
         static CameraPose SolveBody(RigKind kind, TargetSample look, TargetSample follow)

@@ -440,9 +440,17 @@ namespace CineShot.Editor
             pose.FarClip = far;
             pose.FocusDistance = focusDistance;
             SolverDispatch.Solve(ctx.Shot.rigKind, in solve, in rigParams, ref pose);
-            pose = BlendAtPlayhead(ctx, pose);
-            if (ctx.Shot.rigKind == RigKind.DollyTrack && selected.blendMode != ShotBlendMode.MatchFrame)
-                DollyTrackSolver.Aim(in solve, ref pose);
+            float blendU;
+            SolverMath.BlendAimFrom fromAim;
+            pose = BlendAtPlayhead(ctx, pose, out blendU, out fromAim);
+            SolverMath.ReAimAfterBlend(
+                selected.blendMode,
+                ctx.Shot.rigKind,
+                in rigParams,
+                ref solve,
+                blendU,
+                in fromAim,
+                ref pose);
             var layer = selected.overrides.ResolveHandheld(ctx.Shot);
             if (layer.enabled)
             {
@@ -459,8 +467,14 @@ namespace CineShot.Editor
             return ctx;
         }
 
-        static CameraPose BlendAtPlayhead(PreviewContext ctx, CameraPose current)
+        static CameraPose BlendAtPlayhead(
+            PreviewContext ctx,
+            CameraPose current,
+            out float blendU,
+            out SolverMath.BlendAimFrom fromAim)
         {
+            blendU = 1f;
+            fromAim = default(SolverMath.BlendAimFrom);
             if (ctx.Clip == null || ctx.Director == null || ctx.TimelineClip == null)
                 return current;
             ShotBlendMode mode = ctx.Clip.blendMode;
@@ -485,10 +499,10 @@ namespace CineShot.Editor
                 ? Mathf.Clamp((float)prev.ToLocalTimeUnbound(ctx.DirectorTime), 0f, (float)prev.duration)
                 : Mathf.Max(0f, (float)prev.duration - 0.02f);
             CameraPose prevPose;
-            if (!TrySolveClip(ctx.Director, prev, prevLocal, ctx.Rig, out prevPose))
+            if (!TrySolveClip(ctx.Director, prev, prevLocal, ctx.Rig, out prevPose, out fromAim))
                 return current;
-            CameraPose blended = ShotBlend.Apply(mode, ctx.Clip.blendDuration, overlap, ctx.LocalTime, true, in prevPose, in current, curve);
-            return blended;
+            blendU = ShotBlend.Factor(window, ctx.LocalTime, curve);
+            return ShotBlend.Apply(mode, ctx.Clip.blendDuration, overlap, ctx.LocalTime, true, in prevPose, in current, curve);
         }
 
         static CameraPose Match(PreviewContext ctx, CameraPose pose, double overlap, EasingAsset curve)
@@ -512,9 +526,16 @@ namespace CineShot.Editor
             return CineShotClipIndex.Previous(director, current);
         }
 
-        static bool TrySolveClip(PlayableDirector director, TimelineClip timelineClip, float localTime, CineShotRig rig, out CameraPose pose)
+        static bool TrySolveClip(
+            PlayableDirector director,
+            TimelineClip timelineClip,
+            float localTime,
+            CineShotRig rig,
+            out CameraPose pose,
+            out SolverMath.BlendAimFrom fromAim)
         {
             pose = CameraPose.Identity;
+            fromAim = default(SolverMath.BlendAimFrom);
             var cine = timelineClip != null ? timelineClip.asset as CineShotClip : null;
             if (cine == null || cine.shot == null)
                 return false;
@@ -539,6 +560,7 @@ namespace CineShot.Editor
             pose.FarClip = far;
             pose.FocusDistance = focusDistance;
             SolverDispatch.Solve(cine.shot.rigKind, in solve, in rigParams, ref pose);
+            fromAim = SolverMath.CaptureBlendAim(cine.shot.rigKind, in rigParams, in lookSample, in followSample);
             return true;
         }
 
@@ -1403,7 +1425,8 @@ namespace CineShot.Editor
                 return false;
             float local = Mathf.Max(0f, (float)last.duration);
             CineShotRig rig = ctx.Rig != null ? ctx.Rig : ResolveRig(ctx.Director, last);
-            if (!TrySolveClip(ctx.Director, last, local, rig, out pose))
+            SolverMath.BlendAimFrom unusedAim;
+            if (!TrySolveClip(ctx.Director, last, local, rig, out pose, out unusedAim))
                 return false;
             var layer = cine.overrides.ResolveHandheld(cine.shot);
             if (layer.enabled)

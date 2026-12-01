@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - 新增温度可视化模块 `TemperatureVisualization`
 - 新增 Sample「RemoteInput」「VectorVisualizer」
 - `package.json` 增加对 UGUI 的依赖
+- CineShot 镜头配置窗：复制当前/序列尾帧机位，粘贴时按机位反解参数（`ShotPositionFit`）
+- Frame 告警回合支持 MQTT 聚合快照（含 AGV 子设备）；货位详情可从物料检索填充，网格坐标 Zero 也可定位
 
 ### Changed
 
@@ -64,9 +66,19 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Sample「Frame Sample」目录由 `Samples~/FrameSample` 调整为 `Samples~/Frame Sample`
 - Frame 可选模块（WebGL、VLC、Hikvision、ZCalendar、XCharts）拆成独立程序集
 - 清理仓储仿真冗余代码与无效配置
+- CineShot 编辑预览按片段索引缓存，避免每帧全轨扫描
+- CineShot 播放在 LateUpdate 再采样目标，与 Timeline / ScriptAnimation 同帧对齐
+- CineShot 叠化时静态、过肩、环绕、推拉、摇臂、轨道的注视点随混合曲线过渡，不再一上来硬切后一条
+- CineShot 机位锚点只认跟随（不绑跟随不平移）；轨道取消速度前馈
+- Frame MQTT 去掉 `csc.rsp` 程序集引用；设备详情术语表改为展开后再写入
 
 ### Fixed
 
 - 修复堆垛机动作、堵路和加工选点问题
 - 修复仓储仿真编辑菜单冲突
 - 修复 WebGL 目标下 Editor 可编过 WebBrowser；可选模块增加 `defineConstraints`
+- CineShot 检查器拖物体时输出适配器能认到同一物体上的虚拟相机；游戏虚拟相机可空
+- CineShot 注视与跟随绑同一物体时跟拍颤抖
+- Frame 预制体引用丢失（ColorPicker、ZCalendar、SearchTool）
+- Frame Standalone WebBrowser：Vuplex `InitialUrl` 按字段写入，初始化完成前改 URL 不再丢失
+- Frame 设备详情默认折叠时术语表对象池未初始化导致无法填表

@@ -11,14 +11,14 @@ using Cinemachine;
 #endif
 using UnityEngine;
 
-/// <summary>
-/// 注视焦点管理。注视相机在 Inspector 配置；高亮由外部注入 <see cref="HighlightHandler"/>（未赋值则跳过）。
-/// </summary>
-
 namespace Frame.Core.FocusCamera
 {
+    /// <summary>
+    /// 注视焦点管理。注视相机在 Inspector 配置；高亮由外部注入 <see cref="HighlightHandler"/>（未赋值则跳过）。
+    /// </summary>
 public class FocusPointManager : NonsensicalMono
 {
+    [InfoBox("设备注视焦点管理,设备高亮需挂载HighlightPlusFocusHighlight脚本,高亮脚本在Frame.Sample.Adapters命名空间下")]
     [SerializeField] private bool m_autoExit;
     [SerializeField, ShowIf("m_autoExit")] private string m_exitNodeName;
     [SerializeField] private FocusPointConfig[] m_points;
@@ -51,7 +51,7 @@ public class FocusPointManager : NonsensicalMono
         foreach (var point in m_points)
             point?.CalculationCenter(true);
     }
-
+    
     private void Awake()
     {
         if (m_autoExit)

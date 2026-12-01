@@ -3,7 +3,7 @@
 > 给 Cursor Agent 读：实现结构、约束、易踩坑。改 `Packages/com.nonsensicallab.nonsensicalkit.simulation/CineShot/**` 或 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo/**` 前后都要读、要更新本文。
 > 给人看的用法在同目录 `使用说明.md`（字段含义、操作步骤都在那边，这里不重复）。桌面上的方案原稿不是实现真相，不要改它。
 
-最后维护：2026-11-30（编辑预览热路径：缓存 + 去掉每帧 QueuePlayerLoopUpdate）
+最后维护：2026-12-01（轨道叠化注视也随混合曲线过渡，与静态相同）
 
 ---
 
@@ -49,8 +49,9 @@ Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / Cre
 | `Runtime/Core/Data/FocusSettings.cs` | `DofMode`、`FocusSettings`（含 `HyperfocalDistance`、`Sanitize`） |
 | `Runtime/Core/Data/EasingAsset.cs` / `CineSpline.cs` / `CineSequenceAsset.cs` | 缓动 LUT、弧长样条、分镜行 |
 | `Runtime/Core/Solvers/*` | `CameraPose`、`TargetSample`、`ShotContext`；九个静态求解类；`SolverDispatch` 表；`SolverMath`；`ShotPositionFit`（把世界机位反写回参数/起点） |
-| `Runtime/Core/Playables/` | `CineShotTrack`、`CineShotClip`（含 `BuildContext`）、`CineShotBehaviour`（只持 Clip）、`CineMixerBehaviour`、`ShotBlend` |
+| `Runtime/Core/Playables/` | `CineShotTrack`、`CineShotClip`（含 `BuildContext`）、`CineShotBehaviour`（只持 Clip）、`CineMixerBehaviour`（只收集本帧输入）、`ShotBlend` |
 | `Runtime/Core/Scene/CineShotRig.cs` | 目标采样（速度平滑）、`SubmitPose`（最小距离保护 + 焦点）、`BlendToGameCamera` |
+| `Runtime/Core/Scene/CineShotRig.LiveFrame.cs` | 混轨求解：`BeginLiveFrame` / `PushLiveClip` / `EvaluateLiveFrame`；播放模式在 `LateUpdate`（execution order 80）再采样再提交 |
 | `Runtime/Core/Player/` | `CinePlayer` 状态机、`CineShotPlayer` 组件 |
 | `Runtime/Core/Focus/` | `FocusSolver`（阻尼、限速、拉焦）、`IFocusOutput` |
 | `Runtime/Core/Perf/CinePerfProbe.cs` | 混轨每帧耗时，256 帧滑动平均，演示 HUD 显示 |
@@ -79,17 +80,25 @@ Core 不认识 Cinemachine 和 URP：`CineOutputFactory.CreateCameraOutput / Cre
 ```
 CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
   1. 遍历 weight>0 的输入（weight 只判活跃，不做加权混合），最多 16 条
-       ShotOverride.ApplyTo → 机位/构图/光学/焦点参数
-       Rig.SampleLookAt / SampleFollow → TargetSample（带平滑速度）
-       clip.BuildContext → SolverDispatch.Solve → 各片段独立位姿
+       ShotOverride.ApplyTo → 解析机位/构图/光学/焦点、注视/跟随 Transform 与偏移
+       不在这里采样目标、不提交机位（角色/Animator 往往还没走到本帧最终位置）
+  2. Rig.EndLiveFrame
+       编辑模式或本帧 LateUpdate 已跑过：立刻 EvaluateLiveFrame
+       播放模式：等到 CineShotRig.LateUpdate（DefaultExecutionOrder=80，赶在常见 CinemachineBrain 之前）
+       同 Timeline 的 ScriptAnimation 在 Mixer.ProcessFrame 写车体/货叉/关节，整张图评完才进 LateUpdate；CineShot 轨在 Script 轨之上或之下都采得到本帧最终位姿。不要在 order>80 的 LateUpdate 里再 Evaluate 目标导演或改注视/跟随 Transform。
+
+CineShotRig.EvaluateLiveFrame
+  1. SampleLookAt / SampleFollow（带平滑速度）→ BuildContext → SolverDispatch.Solve
   2. 选当前镜：ShotBlend.CompareActive（后开拍优先；开拍差 <1e-4s 比 priority）
      选上一镜：其余里次优的；没有则用 latch（当前片段切换时记下的上一帧最终位姿，按 Clip 比较）。重叠期间 latch 跟着上一镜最新位姿走，避免上一镜 weight 提前归零时抽回切镜那一帧。
-  3. ShotBlend.Apply（进入阶段混合）→ ApplyMatch → 轨道且非匹配帧则 `DollyTrackSolver.Aim`（从混后机位重新看目标）→ 手持层 HandheldSolver.ApplyLayer
+  3. ShotBlend.Apply（进入阶段混合）→ ApplyMatch
+       → 静态/过肩/环绕/推拉/摇臂/轨道走 `ReAimAfterBlend`：只改朝向。混合窗口内注视点从上一镜插到本镜（与位姿同一条 u），不要一上来盯后一条；同一主体时插值点仍在目标上，Slerp 抄近路把人甩出画面的问题还在。匹配帧不重瞄。单条轨道片段内部仍由 `DollyTrackSolver.Aim` 盯当前注视。
+       → 手持层 HandheldSolver.ApplyLayer
   4. 焦点：Blend 且有上一镜时 LerpSettings；两边都固定距离才插值距离，否则中点前用上一镜的焦点来源
   5. Rig.SubmitPose：最小距离保护（被推开才重新对准）→ ICameraOutput.Apply → FocusSolver → IFocusOutput.Apply
 ```
 
-编辑预览（`CineShotSceneEditor`）复用同一套 `ApplyTo`、`BuildContext`、`SolverDispatch`、`ShotBlend`、轨道 `DollyTrackSolver.Aim`、`ApplyLayer`、`SubmitPose`。**改播放语义时必须同步预览**，否则 Scene 预览和播放不一致。
+编辑预览（`CineShotSceneEditor`）复用同一套 `ApplyTo`、`BuildContext`、`SolverDispatch`、`ShotBlend`、`ReAimAfterBlend`、`ApplyLayer`、`SubmitPose`。**改播放语义时必须同步预览**，否则 Scene 预览和播放不一致。预览仍在编辑器 update 里立刻求解（没有 Animator 时序问题）。
 
 热路径约束：`BuildContext` 在播放头/选中/目标未变时复用；`CineShotClipIndex` 每节拍最多扫一遍片段；Scene GUI **不要** `ApplyPreview`（只画手柄）；`ApplyPreview` 仅在机位变化时推 `Camera.main` 并重绘 Game 视图，**禁止**每帧 `QueuePlayerLoopUpdate`（会把整条 Timeline 图跑一遍，clip 一多编辑器就卡）。硬切不要为了 Match 去扫上一条。
 
@@ -103,8 +112,8 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 
 - 瞄准统一走 `SolverMath.AimWithComposition`：先看目标 → 按构图偏移挪机位 → 再看一次。注视缺省回退跟随。
 - `SolverMath.Anchor` **只认跟随**，不回退注视。静态 / 手持 / 过肩 / 推拉无跟随时机位相对世界原点，只转向。要整机跟着注视点走，把跟随和注视绑成同一个物体。Scene 预览的 `PreviewContext.Anchor` 同样只认跟随。
-- 轨道只认注视（无注视才用跟随），**不做速度前馈**。切镜后位置仍可混合，朝向必须从混后机位 `DollyTrackSolver.Aim`，不能 Slerp 两段 LookRotation（会抄近路，目标一停前馈还会整段抽回）。样条仍用 `ShouldPredict`（速度 >0.5 m/s）。
-- 不要把轨道的 Aim 套到摇镜 / 静态偏航俯仰 / 过肩 / 手持机位上：那些朝向就是求解结果。
+- 轨道只认注视（无注视才用跟随），**不做速度前馈**。单条片段内部从混后机位 `DollyTrackSolver.Aim`。叠化窗口与静态一样走 `ReAimAfterBlend`，注视随 u 过渡，不能 Slerp 两段 LookRotation（会抄近路）。样条仍用 `ShouldPredict`（速度 >0.5 m/s）。
+- 不要把轨道的 `DollyTrackSolver.Aim`（偏航俯仰为 0）套到摇镜 / 静态 / 过肩 / 手持机位上。静态/过肩/环绕/推拉/摇臂/轨道叠化后用 `ReAimAfterBlend` 只改朝向：注视点随 u 过渡；同一主体仍盯着目标。手持机位的瞄偏是抖动的一部分，不要在这里抹掉。
 - 手持机位不能复用 `StaticSolver`：Static 的 P0/P1 是偏航俯仰，手持里是振幅频率。
 - 手持层只用 `HandheldSolver.ApplyLayer`（抖动 + 重新对准 + Dutch 叠加），不要调会重置基座的 `Solve`。
 - 摇臂有跟随时 A/B 是相对偏移（历史上已经迁移过一次数据，不要再跑"减跟随位置"的迁移）。
@@ -191,6 +200,31 @@ CineMixerBehaviour.ProcessFrame（playerData = CineShotRig）
 ---
 
 ## 12. 变更记录（新在上）
+
+### 2026-12-01 轨道叠化注视随混合过渡
+
+- 叠化后不再 `DollyTrackSolver.Aim` 盯后一条；轨道纳入 `ReAimAfterBlend`（偏航俯仰 0），与静态同一条 u。片段内部求解仍 `Aim`。
+- 测试：轨道不同注视 u=0.5 看向中点；同一主体叠化后仍盯目标。
+
+### 2026-12-01 静态叠化注视点不再硬切
+
+- 冲突：11-30 跟拍修把叠化后的朝向一律 `AimWithComposition` 到**后一条**注视。机位还在混，视线已经切走；只绑注视的静态镜 `IsSingleSubject` 为真，两条静态之间也会这样。
+- `ReAimAfterBlend`：混合窗口内从上一镜视线插到本镜注视（与 `ShotBlend` 同一条 u），只改朝向。同一主体插值点仍在目标上，跟拍 Slerp 抄近路的修还在。
+- 测试：不同注视点 u=0.5 看向中点而不是后一条；同一主体叠化后仍盯目标。
+
+### 2026-11-30 与 ScriptAnimation 同 Timeline
+
+- ScriptAnimation Runtime **没有** `LateUpdate`/`Update` 写位姿：路网、叉车、货叉、潜伏平台、堆垛机、机械臂、WorldRotationLock 都在 Mixer `ProcessFrame` 里写完（位移后再补写属于本车层级的 Lock）。
+- 与 CineShot 不抢 Transform、不抢输出相机。跟拍时把注视/跟随绑到实际在动的节点（车体、货叉、平台、臂尖），不要绑静止的 `ScriptAnimPoint`。
+- 不要在同一条 Timeline 上再挂官方 Cinemachine Track 拍同一主体（两套相机会抢画面）。样条机位 P2 前馈仍受 12 m/s 速度帽；`TeleportClip` 那种瞬移不要开前馈。
+- 两个 `PlayableDirector` 都用 Game Time 时，评图都在 LateUpdate 之前，跟拍仍然对齐。手动 `Evaluate()` 须发生在 CineShotRig（order 80）之前。
+
+### 2026-11-30 同绑一物跟拍颤抖
+
+- 根因：混轨在 Timeline `ProcessFrame`（Update）里采样并写机位，角色位移/Animator 往往更晚才落到本帧位置。注视和跟随绑同一物体时，相机会位和朝向都落后一帧，画面里整个人会抖。
+- `CineMixerBehaviour` 只收集片段输入；`CineShotRig.EvaluateLiveFrame` 在播放模式的 LateUpdate 用目标最终位置再采样、求解、提交。编辑模式仍立刻求解。
+- 同一主体的静态/过肩/环绕/推拉/摇臂在叠化后 `AimWithComposition`（带机位偏航俯仰）。Scene 预览同步。
+- 测试：同绑平移后注视点在相机空间不变；叠化后再瞄准仍盯注视点；LiveFrame 用目标最新位置。
 
 ### 2026-11-30 编辑预览热路径
 

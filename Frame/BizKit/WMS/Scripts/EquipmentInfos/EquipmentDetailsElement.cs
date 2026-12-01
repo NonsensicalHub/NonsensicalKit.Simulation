@@ -44,6 +44,7 @@ namespace Frame.BizKit.WMS.Equipment
         public string DeviceName => _equipmentDetailsTitle.text;
 
         private bool _warningBuffer;
+        private Dictionary<string, string> _glossaryInfo;
 
 
         private void Awake()
@@ -161,6 +162,7 @@ namespace Frame.BizKit.WMS.Equipment
         private void UnFoldDetails()
         {
             _detailsObj.SetActive(true);
+            TryUpdateGlossary();
             RefreshRect();
         }
 
@@ -201,10 +203,23 @@ namespace Frame.BizKit.WMS.Equipment
 
             _completionstatus.color = info.Item1.Color;
 
-
-            _GManaget.UpDateInfo(info.Item2);
+            _glossaryInfo = info.Item2;
+            TryUpdateGlossary();
 
             PublishWithID("setEquipmentStatus", "1002", _littleTitle.text, info.Item1.Status);
+        }
+
+        /// <summary>
+        /// 详情默认关闭。父卡一 Enable 就会关掉详情，GlossariesTable.Awake 可能还没跑。
+        /// 折叠时只缓存数据，展开后再填表。
+        /// </summary>
+        private void TryUpdateGlossary()
+        {
+            if (_GManaget == null || _glossaryInfo == null)
+                return;
+            if (_detailsObj != null && !_detailsObj.activeInHierarchy)
+                return;
+            _GManaget.UpDateInfo(_glossaryInfo);
         }
 
         private void RefreshRect()

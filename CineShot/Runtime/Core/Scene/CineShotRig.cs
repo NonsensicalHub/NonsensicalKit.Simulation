@@ -4,7 +4,8 @@ namespace CineShot.Core
 {
     [ExecuteAlways]
     [DisallowMultipleComponent]
-    public sealed class CineShotRig : MonoBehaviour
+    [DefaultExecutionOrder(80)]
+    public sealed partial class CineShotRig : MonoBehaviour
     {
         [SerializeField] Component m_OutputVcam;
         [SerializeField] Component m_GameVcam;
@@ -60,6 +61,7 @@ namespace CineShot.Core
             m_ActiveShot = null;
             System.Array.Clear(m_LookSlots, 0, m_LookSlots.Length);
             System.Array.Clear(m_FollowSlots, 0, m_FollowSlots.Length);
+            ClearLiveFrame();
         }
 
         public void RebuildOutputs()
