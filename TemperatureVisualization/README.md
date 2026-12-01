@@ -4,27 +4,30 @@
 
 ## 快速开始（Demo）
 
-1. 打开 URP 场景，菜单 **Temperature Visualization → Build Demo UI In Scene** 生成控制面板。
-2. 创建空物体并挂载 **`TemperatureVisualizationDemoSetup`**（位于 `Demo/`）。
-3. 运行 Play：自动创建体积盒、传感器、体积渲染，并绑定场景中的 UI。
-4. **默认模式为 Volume（整个立方体云图）**，切片默认关闭。
-5. 右键拖动旋转视角，滚轮缩放；切片位置用 UI 滑块调节。
+演示场景与 Demo 脚本在 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/TemperatureVisualization/`。
+
+1. 打开 `温度可视化.unity`。
+2. 选中场景中的搭建物体，在 **`TemperatureVisualizationDemoSetup`** 上用 Inspector 按钮生成核心组件和 Demo UI。
+3. 运行 Play：**默认模式为 Volume（整个立方体云图）**，切片默认关闭。
+4. 右键拖动旋转视角，滚轮缩放；切片位置用 UI 滑块调节。
 
 ## 目录结构
 
 ```
-TemperatureVisualization/
-├── Scripts/          # 核心库（可复用、可扩展）
+TemperatureVisualization/          # 包内核心库
+├── Scripts/          # 可复用、可扩展
 │   ├── Data/
 │   ├── Interpolation/
-│   ├── Rendering/
-│   └── Interaction/
-├── Demo/             # 演示场景专用（UI、摄像机、一键搭建）
+│   └── Rendering/
 ├── Shaders/
 └── Docs/
+
+Assets/.../TemperatureVisualization/  # 演示场景与 Demo 脚本
+├── 温度可视化.unity
+└── Demo/
 ```
 
-**核心与 Demo 分离**：业务集成时只引用 `Scripts/` + `Shaders/`；`Demo/` 仅用于快速体验。
+**核心与 Demo 分离**：业务集成时只引用包内 `Scripts/` + `Shaders/`。
 
 ## 核心 API 速览
 
