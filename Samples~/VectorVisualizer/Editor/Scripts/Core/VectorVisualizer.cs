@@ -47,6 +47,8 @@ namespace VectorVisualizer
         // Adds a property to the visualizer
         public void AddProperty(SerializedProperty prop)
         {
+            if (!EnsureProfileHandler()) return;
+
             var defaultDrawSettings = m_profileHandler.GetDefaultDrawSettings();
             var debugObject = new VectorVisualizeObject(prop.serializedObject.targetObject, prop.propertyPath,
                 defaultDrawSettings);

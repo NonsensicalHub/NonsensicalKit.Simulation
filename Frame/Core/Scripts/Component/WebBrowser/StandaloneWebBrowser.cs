@@ -20,6 +20,21 @@ public partial class WebBrowser
         ?? Type.GetType("Vuplex.WebView.CanvasWebViewPrefab, Assembly-CSharp")
         ?? Type.GetType("Vuplex.WebView.CanvasWebViewPrefab");
 
+    // Vuplex.BaseWebViewPrefab.InitialUrl 是字段，不是属性。
+    private static readonly FieldInfo InitialUrlField =
+        CanvasWebViewPrefabType?.GetField("InitialUrl", BindingFlags.Instance | BindingFlags.Public);
+
+    private static readonly PropertyInfo WebViewProperty =
+        CanvasWebViewPrefabType?.GetProperty("WebView", BindingFlags.Instance | BindingFlags.Public);
+
+    private static readonly EventInfo InitializedEvent =
+        CanvasWebViewPrefabType?.GetEvent("Initialized", BindingFlags.Instance | BindingFlags.Public);
+
+    private static readonly MethodInfo LoadUrlMethod =
+        WebViewProperty?.PropertyType.GetMethod("LoadUrl", new[] { typeof(string) });
+
+    private bool _waitingForInit;
+
     private partial void Init()
     {
         if (CanvasWebViewPrefabType == null)
@@ -52,8 +67,8 @@ public partial class WebBrowser
             }
         }
 
-        var initialUrlProp = CanvasWebViewPrefabType.GetProperty("InitialUrl", BindingFlags.Instance | BindingFlags.Public);
-        initialUrlProp?.SetValue(m_WebViewPrefab, URL, null);
+        // 初始化完成前 WebView 为 null；写入 InitialUrl，Vuplex 会在 Initialized 后自动加载。
+        InitialUrlField?.SetValue(m_WebViewPrefab, URL);
     }
 
     private partial string DealWithUrl(string url)
@@ -82,16 +97,43 @@ public partial class WebBrowser
             return;
         }
 
-        var webViewProp = CanvasWebViewPrefabType.GetProperty("WebView", BindingFlags.Instance | BindingFlags.Public);
-        var webView = webViewProp?.GetValue(m_WebViewPrefab, null);
+        // 尚未初始化时更新 InitialUrl，避免这次 LoadUrl 被丢掉。
+        InitialUrlField?.SetValue(m_WebViewPrefab, URL);
+
+        if (!TryInvokeLoadUrl())
+            SubscribeLoadWhenInitialized();
+    }
+
+    private bool TryInvokeLoadUrl()
+    {
+        var webView = WebViewProperty?.GetValue(m_WebViewPrefab, null);
         if (webView == null)
+            return false;
+
+        if (LoadUrlMethod == null)
         {
-            Debug.LogWarning("[WebBrowser] WebView instance is null (may still be initializing).");
-            return;
+            Debug.LogWarning($"[WebBrowser] LoadUrl(string) not found on {webView.GetType().FullName}.");
+            return true;
         }
 
-        var load = webView.GetType().GetMethod("LoadUrl", new[] { typeof(string) });
-        load?.Invoke(webView, new object[] { URL });
+        LoadUrlMethod.Invoke(webView, new object[] { URL });
+        return true;
+    }
+
+    private void SubscribeLoadWhenInitialized()
+    {
+        if (_waitingForInit || InitializedEvent == null || m_WebViewPrefab == null)
+            return;
+
+        _waitingForInit = true;
+        EventHandler handler = null;
+        handler = (_, _) =>
+        {
+            InitializedEvent.RemoveEventHandler(m_WebViewPrefab, handler);
+            _waitingForInit = false;
+            TryInvokeLoadUrl();
+        };
+        InitializedEvent.AddEventHandler(m_WebViewPrefab, handler);
     }
 }
 }

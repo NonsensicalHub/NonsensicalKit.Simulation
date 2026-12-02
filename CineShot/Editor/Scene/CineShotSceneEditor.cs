@@ -135,6 +135,27 @@ namespace CineShot.Editor
         static bool s_GoWasActive;
         static double s_LastDirectorTime = double.NaN;
         static object s_HookedTimelineState;
+        static PropertyInfo s_InspectedSequenceTime;
+        static PropertyInfo s_TimelineStateProp;
+        static Type s_GameViewType;
+        static PreviewContext s_Built;
+        static bool s_BuiltFollow;
+        static float s_BuiltManual;
+        static int s_BuiltUndo;
+        static bool s_PreviewDirty = true;
+        static Vector3 s_AppliedPos;
+        static Quaternion s_AppliedRot;
+        static float s_AppliedFov;
+        static float s_AppliedDutch;
+        static int s_AppliedClipId;
+        static Vector3 s_AppliedLook;
+        static Vector3 s_AppliedFollow;
+        static bool s_HasApplied;
+        static PlayableDirector s_CachedDirector;
+        static TimelineAsset s_CachedDirectorAsset;
+        static CineShotRig s_CachedFallbackRig;
+        static int s_FallbackTick = int.MinValue;
+        static int s_EditorTick;
 
         static CineShotSceneEditor()
         {
@@ -149,6 +170,8 @@ namespace CineShot.Editor
         static void OnReload()
         {
             MatchPointEditState.Clear(true);
+            InvalidatePreview();
+            CineShotClipIndex.Invalidate();
             Release();
         }
 
@@ -172,7 +195,16 @@ namespace CineShot.Editor
 
         static void OnUndo()
         {
+            InvalidatePreview();
+            CineShotClipIndex.Invalidate();
             SceneView.RepaintAll();
+        }
+
+        static void InvalidatePreview()
+        {
+            s_Built = null;
+            s_PreviewDirty = true;
+            s_HasApplied = false;
         }
 
         static void OnEditorUpdate()
@@ -183,6 +215,9 @@ namespace CineShot.Editor
                 Release();
                 return;
             }
+
+            s_EditorTick++;
+            CineShotClipIndex.NextTick();
 
             var selectedClip = TimelineEditor.selectedClip != null
                 ? TimelineEditor.selectedClip.asset as CineShotClip
@@ -215,13 +250,15 @@ namespace CineShot.Editor
             if (ctx == null)
                 return;
 
-            DrawFrustumsAndTargets(ctx);
-            if (ctx.Selected)
+            EventType eventType = Event.current.type;
+            if (eventType == EventType.Repaint)
+                DrawFrustumsAndTargets(ctx);
+            if (ctx.Selected && (eventType == EventType.Repaint || eventType == EventType.Layout
+                || eventType == EventType.MouseDown || eventType == EventType.MouseDrag || eventType == EventType.MouseUp))
             {
                 DrawMatchPointOverlay(ctx);
                 DrawGizmos(ctx);
             }
-            ApplyPreview(ctx);
 
             if (ctx.Selected && GUI.changed)
                 view.Repaint();
@@ -251,20 +288,41 @@ namespace CineShot.Editor
             public TargetSample FollowSample;
             public Vector3 Anchor;
             public Quaternion AnchorRot;
+            public Vector3 Composition;
             public FocusMode FocusMode;
             public FocusSettings FocusSettings;
         }
 
         static double ReadPlayhead(PlayableDirector director)
         {
-            var prop = typeof(TimelineEditor).GetProperty("inspectedSequenceTime", BindingFlags.NonPublic | BindingFlags.Static);
-            if (prop != null)
+            if (s_InspectedSequenceTime == null)
+                s_InspectedSequenceTime = typeof(TimelineEditor).GetProperty("inspectedSequenceTime", BindingFlags.NonPublic | BindingFlags.Static);
+            if (s_InspectedSequenceTime != null)
             {
-                object value = prop.GetValue(null, null);
+                object value = s_InspectedSequenceTime.GetValue(null, null);
                 if (value is double)
                     return (double)value;
             }
             return director != null ? director.time : 0d;
+        }
+
+        static bool TargetsMoved(PreviewContext ctx)
+        {
+            if (ctx == null)
+                return true;
+            if (ctx.Look != null)
+            {
+                Vector3 now = ctx.Look.TransformPoint(ctx.LookOffset);
+                if ((now - ctx.LookSample.Position).sqrMagnitude > 1e-10f)
+                    return true;
+            }
+            if (ctx.Follow != null)
+            {
+                Vector3 now = ctx.Follow.TransformPoint(ctx.FollowOffset);
+                if ((now - ctx.FollowSample.Position).sqrMagnitude > 1e-10f)
+                    return true;
+            }
+            return false;
         }
 
         internal static PreviewContext BuildContext()
@@ -283,14 +341,30 @@ namespace CineShot.Editor
 
             double playhead = ReadPlayhead(director);
             bool follow = SessionState.GetBool(k_FollowKey, true);
+            float manual = SessionState.GetFloat("CineShot.ManualTime", 0f);
+            int undo = Undo.GetCurrentGroup();
+            if (!s_PreviewDirty && s_Built != null
+                && s_Built.Director == director
+                && Mathf.Approximately((float)s_Built.DirectorTime, (float)playhead)
+                && s_BuiltFollow == follow
+                && Mathf.Approximately(s_BuiltManual, manual)
+                && s_BuiltUndo == undo
+                && s_Built.WriteOverride == SessionState.GetBool(k_OverrideKey, true)
+                && (follow || (selectedValid && s_Built.Clip == selectedClip))
+                && !TargetsMoved(s_Built))
+                return s_Built;
+
             TimelineClip timelineClip;
             CineShotClip selected;
             if (follow)
             {
-                timelineClip = FindClipAtTime(director, playhead);
+                timelineClip = CineShotClipIndex.AtTime(director, playhead);
                 selected = timelineClip != null ? timelineClip.asset as CineShotClip : null;
                 if (selected == null || selected.shot == null)
+                {
+                    s_Built = null;
                     return null;
+                }
             }
             else if (selectedValid)
             {
@@ -299,10 +373,13 @@ namespace CineShot.Editor
             }
             else
             {
-                timelineClip = FindClipAtTime(director, playhead);
+                timelineClip = CineShotClipIndex.AtTime(director, playhead);
                 selected = timelineClip != null ? timelineClip.asset as CineShotClip : null;
                 if (selected == null || selected.shot == null)
+                {
+                    s_Built = null;
                     return null;
+                }
             }
 
             var ctx = new PreviewContext();
@@ -321,7 +398,7 @@ namespace CineShot.Editor
             else if (follow)
                 ctx.LocalTime = 0f;
             else
-                ctx.LocalTime = Mathf.Clamp(SessionState.GetFloat("CineShot.ManualTime", 0f), 0f, ctx.Duration);
+                ctx.LocalTime = Mathf.Clamp(manual, 0f, ctx.Duration);
 
             ctx.Look = selected.lookAt.Resolve(director);
             ctx.Follow = selected.follow.Resolve(director);
@@ -337,6 +414,7 @@ namespace CineShot.Editor
             ctx.FocusMode = mode;
             ctx.FocusSettings = focusSettings;
             ctx.Params = rigParams;
+            ctx.Composition = composition;
             ctx.AuthoredFov = fov;
             ctx.LookOffset = selected.overrides.ResolveLookOffset(ctx.Shot);
             ctx.FollowOffset = selected.overrides.ResolveFollowOffset(ctx.Shot);
@@ -352,8 +430,7 @@ namespace CineShot.Editor
                 ctx.FollowSample = SampleRaw(ctx.Follow, ctx.FollowOffset);
             }
 
-            ctx.Anchor = ctx.FollowSample.Valid ? ctx.FollowSample.Position
-                : (ctx.LookSample.Valid ? ctx.LookSample.Position : Vector3.zero);
+            ctx.Anchor = ctx.FollowSample.Valid ? ctx.FollowSample.Position : Vector3.zero;
             ctx.AnchorRot = ctx.FollowSample.Valid ? ctx.FollowSample.Rotation : Quaternion.identity;
 
             var solve = selected.BuildContext(ctx.LocalTime, ctx.Duration, in ctx.LookSample, in ctx.FollowSample, composition);
@@ -363,7 +440,17 @@ namespace CineShot.Editor
             pose.FarClip = far;
             pose.FocusDistance = focusDistance;
             SolverDispatch.Solve(ctx.Shot.rigKind, in solve, in rigParams, ref pose);
-            pose = BlendAtPlayhead(ctx, pose);
+            float blendU;
+            SolverMath.BlendAimFrom fromAim;
+            pose = BlendAtPlayhead(ctx, pose, out blendU, out fromAim);
+            SolverMath.ReAimAfterBlend(
+                selected.blendMode,
+                ctx.Shot.rigKind,
+                in rigParams,
+                ref solve,
+                blendU,
+                in fromAim,
+                ref pose);
             var layer = selected.overrides.ResolveHandheld(ctx.Shot);
             if (layer.enabled)
             {
@@ -372,42 +459,50 @@ namespace CineShot.Editor
                 HandheldSolver.ApplyLayer(in shake, in layer.parameters, ref pose);
             }
             ctx.Pose = pose;
+            s_Built = ctx;
+            s_BuiltFollow = follow;
+            s_BuiltManual = manual;
+            s_BuiltUndo = undo;
+            s_PreviewDirty = false;
             return ctx;
         }
 
-        static CameraPose BlendAtPlayhead(PreviewContext ctx, CameraPose current)
+        static CameraPose BlendAtPlayhead(
+            PreviewContext ctx,
+            CameraPose current,
+            out float blendU,
+            out SolverMath.BlendAimFrom fromAim)
         {
-            if (ctx.Clip == null || ctx.Clip.blendMode == ShotBlendMode.Cut || ctx.Director == null || ctx.TimelineClip == null)
-                return Match(ctx, current);
-            TimelineClip prev = FindPreviousClip(ctx.Director, ctx.TimelineClip);
+            blendU = 1f;
+            fromAim = default(SolverMath.BlendAimFrom);
+            if (ctx.Clip == null || ctx.Director == null || ctx.TimelineClip == null)
+                return current;
+            ShotBlendMode mode = ctx.Clip.blendMode;
+            if (mode == ShotBlendMode.Cut)
+                return current;
+
+            TimelineClip prev = CineShotClipIndex.Previous(ctx.Director, ctx.TimelineClip);
+            double overlap = prev != null ? prev.end - ctx.TimelineClip.start : 0d;
+            var prevClip = prev != null ? prev.asset as CineShotClip : null;
+            EasingAsset curve = ShotBlend.BlendCurve(ctx.Clip, prevClip);
+
+            if (mode == ShotBlendMode.MatchFrame)
+                return Match(ctx, current, overlap, curve);
+
             if (prev == null)
-                return Match(ctx, current);
+                return current;
             bool overlapping = ctx.DirectorTime < prev.end && ctx.DirectorTime >= ctx.TimelineClip.start;
+            float window = ShotBlend.Window(overlap, ctx.Clip.blendDuration);
+            if (!overlapping && ctx.LocalTime >= window)
+                return current;
             float prevLocal = overlapping
                 ? Mathf.Clamp((float)prev.ToLocalTimeUnbound(ctx.DirectorTime), 0f, (float)prev.duration)
                 : Mathf.Max(0f, (float)prev.duration - 0.02f);
             CameraPose prevPose;
-            if (!TrySolveClip(ctx.Director, prev, prevLocal, ctx.Rig, out prevPose))
-                return Match(ctx, current);
-            var prevClip = prev.asset as CineShotClip;
-            EasingAsset curve = ShotBlend.BlendCurve(ctx.Clip, prevClip);
-            double overlap = prev.end - ctx.TimelineClip.start;
-            CameraPose blended = ShotBlend.Apply(ctx.Clip.blendMode, ctx.Clip.blendDuration, overlap, ctx.LocalTime, true, in prevPose, in current, curve);
-            return Match(ctx, blended, overlap, curve);
-        }
-
-        static CameraPose Match(PreviewContext ctx, CameraPose pose)
-        {
-            double overlap = 0d;
-            EasingAsset curve = null;
-            if (ctx.Clip != null && ctx.Director != null && ctx.TimelineClip != null)
-            {
-                TimelineClip prev = FindPreviousClip(ctx.Director, ctx.TimelineClip);
-                if (prev != null)
-                    overlap = prev.end - ctx.TimelineClip.start;
-                curve = ShotBlend.BlendCurve(ctx.Clip, prev != null ? prev.asset as CineShotClip : null);
-            }
-            return Match(ctx, pose, overlap, curve);
+            if (!TrySolveClip(ctx.Director, prev, prevLocal, ctx.Rig, out prevPose, out fromAim))
+                return current;
+            blendU = ShotBlend.Factor(window, ctx.LocalTime, curve);
+            return ShotBlend.Apply(mode, ctx.Clip.blendDuration, overlap, ctx.LocalTime, true, in prevPose, in current, curve);
         }
 
         static CameraPose Match(PreviewContext ctx, CameraPose pose, double overlap, EasingAsset curve)
@@ -428,30 +523,19 @@ namespace CineShot.Editor
 
         static TimelineClip FindPreviousClip(PlayableDirector director, TimelineClip current)
         {
-            var timeline = director.playableAsset as TimelineAsset;
-            if (timeline == null || current == null)
-                return null;
-            TimelineClip best = null;
-            foreach (var track in timeline.GetOutputTracks())
-            {
-                if (!(track is CineShotTrack))
-                    continue;
-                foreach (var clip in track.GetClips())
-                {
-                    if (!(clip.asset is CineShotClip) || clip == current)
-                        continue;
-                    if (clip.start >= current.start)
-                        continue;
-                    if (best == null || clip.start > best.start)
-                        best = clip;
-                }
-            }
-            return best;
+            return CineShotClipIndex.Previous(director, current);
         }
 
-        static bool TrySolveClip(PlayableDirector director, TimelineClip timelineClip, float localTime, CineShotRig rig, out CameraPose pose)
+        static bool TrySolveClip(
+            PlayableDirector director,
+            TimelineClip timelineClip,
+            float localTime,
+            CineShotRig rig,
+            out CameraPose pose,
+            out SolverMath.BlendAimFrom fromAim)
         {
             pose = CameraPose.Identity;
+            fromAim = default(SolverMath.BlendAimFrom);
             var cine = timelineClip != null ? timelineClip.asset as CineShotClip : null;
             if (cine == null || cine.shot == null)
                 return false;
@@ -476,6 +560,7 @@ namespace CineShot.Editor
             pose.FarClip = far;
             pose.FocusDistance = focusDistance;
             SolverDispatch.Solve(cine.shot.rigKind, in solve, in rigParams, ref pose);
+            fromAim = SolverMath.CaptureBlendAim(cine.shot.rigKind, in rigParams, in lookSample, in followSample);
             return true;
         }
 
@@ -498,39 +583,25 @@ namespace CineShot.Editor
                 return inspected;
             if (inspected != null && inspected.playableAsset == asset)
                 return inspected;
+            if (s_CachedDirector != null && s_CachedDirectorAsset == asset && s_CachedDirector.playableAsset == asset)
+                return s_CachedDirector;
 #if UNITY_2023_1_OR_NEWER
             var all = UnityEngine.Object.FindObjectsByType<PlayableDirector>(FindObjectsSortMode.None);
 #else
             var all = UnityEngine.Object.FindObjectsOfType<PlayableDirector>();
 #endif
+            PlayableDirector found = inspected;
             for (int i = 0; i < all.Length; i++)
             {
                 if (all[i] != null && all[i].playableAsset == asset)
-                    return all[i];
-            }
-            return inspected;
-        }
-
-        static TimelineClip FindClipAtTime(PlayableDirector director, double time)
-        {
-            var timeline = director.playableAsset as TimelineAsset;
-            if (timeline == null)
-                return null;
-            TimelineClip best = null;
-            foreach (var track in timeline.GetOutputTracks())
-            {
-                if (!(track is CineShotTrack))
-                    continue;
-                foreach (var clip in track.GetClips())
                 {
-                    if (clip.asset is CineShotClip && time >= clip.start && time < clip.end)
-                    {
-                        if (best == null || clip.start >= best.start)
-                            best = clip;
-                    }
+                    found = all[i];
+                    break;
                 }
             }
-            return best;
+            s_CachedDirector = found;
+            s_CachedDirectorAsset = asset;
+            return found;
         }
 
         static CineShotRig ResolveRig(PlayableDirector director, TimelineClip clip)
@@ -542,11 +613,50 @@ namespace CineShot.Editor
                 if (bound != null)
                     return bound;
             }
+            if (s_FallbackTick == s_EditorTick)
+                return s_CachedFallbackRig;
+            s_FallbackTick = s_EditorTick;
 #if UNITY_2023_1_OR_NEWER
-            return UnityEngine.Object.FindFirstObjectByType<CineShotRig>();
+            s_CachedFallbackRig = UnityEngine.Object.FindFirstObjectByType<CineShotRig>();
 #else
-            return UnityEngine.Object.FindObjectOfType<CineShotRig>();
+            s_CachedFallbackRig = UnityEngine.Object.FindObjectOfType<CineShotRig>();
 #endif
+            return s_CachedFallbackRig;
+        }
+
+        static bool PreviewPoseChanged(PreviewContext ctx)
+        {
+            if (!s_HasApplied)
+                return true;
+            int clipId = ctx.Clip != null ? ctx.Clip.GetInstanceID() : 0;
+            if (clipId != s_AppliedClipId)
+                return true;
+            CameraPose p = ctx.Pose;
+            if ((p.Position - s_AppliedPos).sqrMagnitude > 1e-12f)
+                return true;
+            if (Quaternion.Angle(p.Rotation, s_AppliedRot) > 0.01f)
+                return true;
+            if (Mathf.Abs(p.Fov - s_AppliedFov) > 1e-4f)
+                return true;
+            if (Mathf.Abs(p.Dutch - s_AppliedDutch) > 1e-4f)
+                return true;
+            if (ctx.LookSample.Valid && (ctx.LookSample.Position - s_AppliedLook).sqrMagnitude > 1e-10f)
+                return true;
+            if (ctx.FollowSample.Valid && (ctx.FollowSample.Position - s_AppliedFollow).sqrMagnitude > 1e-10f)
+                return true;
+            return false;
+        }
+
+        static void RememberApplied(PreviewContext ctx)
+        {
+            s_HasApplied = true;
+            s_AppliedClipId = ctx.Clip != null ? ctx.Clip.GetInstanceID() : 0;
+            s_AppliedPos = ctx.Pose.Position;
+            s_AppliedRot = ctx.Pose.Rotation;
+            s_AppliedFov = ctx.Pose.Fov;
+            s_AppliedDutch = ctx.Pose.Dutch;
+            s_AppliedLook = ctx.LookSample.Position;
+            s_AppliedFollow = ctx.FollowSample.Position;
         }
 
         static void ApplyPreview(PreviewContext ctx)
@@ -561,11 +671,14 @@ namespace CineShot.Editor
                 {
                     CameraPose matchPose = ShotBlend.ToPose(in point, in ctx.Pose);
                     PushGameCamera(matchPose);
-                    EditorApplication.QueuePlayerLoopUpdate();
                     RepaintGameViews();
+                    RememberApplied(ctx);
                     return;
                 }
             }
+
+            if (!PreviewPoseChanged(ctx))
+                return;
 
             Acquire(ctx.Rig);
             Transform focus = ctx.Look != null ? ctx.Look : ctx.Follow;
@@ -576,8 +689,8 @@ namespace CineShot.Editor
             ctx.Rig.SubmitPose(in ctx.Pose, 0f, ctx.Pose.FocusDistance, ctx.FocusMode, focus, in ctx.FocusSettings, aim, hasAim);
             ctx.Rig.SetControlling(true);
             PushGameCamera(ctx.Rig.LastPose);
-            EditorApplication.QueuePlayerLoopUpdate();
             RepaintGameViews();
+            RememberApplied(ctx);
         }
 
         static void PushGameCamera(CameraPose pose)
@@ -594,10 +707,11 @@ namespace CineShot.Editor
 
         static void RepaintGameViews()
         {
-            var gameViewType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.GameView");
-            if (gameViewType == null)
+            if (s_GameViewType == null)
+                s_GameViewType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.GameView");
+            if (s_GameViewType == null)
                 return;
-            var views = Resources.FindObjectsOfTypeAll(gameViewType);
+            var views = Resources.FindObjectsOfTypeAll(s_GameViewType);
             for (int i = 0; i < views.Length; i++)
             {
                 var window = views[i] as EditorWindow;
@@ -706,6 +820,7 @@ namespace CineShot.Editor
                 ctx.Shot.matchPoint = point;
                 EditorUtility.SetDirty(ctx.Shot);
             }
+            InvalidatePreview();
             SceneView.RepaintAll();
         }
 
@@ -1192,6 +1307,7 @@ namespace CineShot.Editor
             if ((over.mask & ShotOverrideMask.Handheld) != 0)
                 ctx.Shot.handheld = over.handheld;
             EditorUtility.SetDirty(ctx.Shot);
+            InvalidatePreview();
             SceneView.RepaintAll();
         }
 
@@ -1220,6 +1336,7 @@ namespace CineShot.Editor
                     EditorUtility.SetDirty(ctx.Clip);
                 }
             }
+            InvalidatePreview();
             SceneView.RepaintAll();
         }
 
@@ -1255,6 +1372,7 @@ namespace CineShot.Editor
                     EditorUtility.SetDirty(ctx.Clip);
                 }
             }
+            InvalidatePreview();
             SceneView.RepaintAll();
         }
 
@@ -1291,6 +1409,87 @@ namespace CineShot.Editor
                     EditorUtility.SetDirty(ctx.Clip);
                 }
             }
+            InvalidatePreview();
+        }
+
+        internal static bool TryEvaluateLastClipPose(PreviewContext ctx, out CameraPose pose)
+        {
+            pose = CameraPose.Identity;
+            if (ctx == null || ctx.Director == null)
+                return false;
+            TimelineClip last = FindLastCineShotClip(ctx.Director);
+            if (last == null)
+                return false;
+            var cine = last.asset as CineShotClip;
+            if (cine == null || cine.shot == null)
+                return false;
+            float local = Mathf.Max(0f, (float)last.duration);
+            CineShotRig rig = ctx.Rig != null ? ctx.Rig : ResolveRig(ctx.Director, last);
+            SolverMath.BlendAimFrom unusedAim;
+            if (!TrySolveClip(ctx.Director, last, local, rig, out pose, out unusedAim))
+                return false;
+            var layer = cine.overrides.ResolveHandheld(cine.shot);
+            if (layer.enabled)
+            {
+                RigParams rigParams;
+                Vector3 composition;
+                float fov, near, far, focusDistance;
+                FocusMode mode;
+                FocusSettings focusSettings;
+                cine.overrides.ApplyTo(cine.shot, out rigParams, out composition, out fov, out near, out far,
+                    out mode, out focusDistance, out focusSettings);
+                Vector3 lookOffset = cine.overrides.ResolveLookOffset(cine.shot);
+                Vector3 followOffset = cine.overrides.ResolveFollowOffset(cine.shot);
+                Transform look = cine.lookAt.Resolve(ctx.Director);
+                Transform follow = cine.follow.Resolve(ctx.Director);
+                TargetSample lookSample = rig != null ? rig.SampleLookAt(look, lookOffset, 0f) : SampleRaw(look, lookOffset);
+                TargetSample followSample = rig != null ? rig.SampleFollow(follow, followOffset, 0f) : SampleRaw(follow, followOffset);
+                var shake = cine.BuildContext(local, Mathf.Max(0.05f, (float)last.duration), in lookSample, in followSample, composition);
+                shake.LocalTime = (float)last.end;
+                HandheldSolver.ApplyLayer(in shake, in layer.parameters, ref pose);
+            }
+            return true;
+        }
+
+        static TimelineClip FindLastCineShotClip(PlayableDirector director)
+        {
+            return CineShotClipIndex.Last(director);
+        }
+
+        internal static bool PasteShotPosition(PreviewContext ctx, Vector3 worldPos, Quaternion worldRot, string undoName)
+        {
+            if (ctx == null || ctx.Shot == null)
+                return false;
+            CineSpline pathSpline = ctx.Clip != null ? ctx.Clip.spline : null;
+            CineSpline cameraSpline = ctx.Clip != null ? ctx.Clip.cameraSpline : null;
+            ShotPositionFit.Result result = ShotPositionFit.Apply(
+                ctx.Shot.rigKind,
+                in ctx.Params,
+                worldPos,
+                worldRot,
+                ctx.Composition,
+                ctx.Anchor,
+                ctx.AnchorRot,
+                ctx.FollowSample.Valid,
+                pathSpline,
+                cameraSpline);
+            if (!result.WriteParams && !result.WriteSplineStart)
+                return false;
+
+            int group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(undoName);
+            if (result.WriteParams)
+                WriteRig(ctx, result.Params, undoName);
+            if (result.WriteSplineStart && ShotPositionFit.HasKnots(result.Spline))
+            {
+                Undo.RecordObject(result.Spline, undoName);
+                result.Spline.knots[0] = result.SplineStart;
+                EditorUtility.SetDirty(result.Spline);
+                InvalidatePreview();
+                SceneView.RepaintAll();
+            }
+            Undo.CollapseUndoOperations(group);
+            return true;
         }
 
         internal static void AlignScene(CameraPose pose)
@@ -1403,10 +1602,11 @@ namespace CineShot.Editor
 
         static void TryHookTimelineButton()
         {
-            var stateProp = typeof(TimelineEditor).GetProperty("state", BindingFlags.NonPublic | BindingFlags.Static);
-            if (stateProp == null)
+            if (s_TimelineStateProp == null)
+                s_TimelineStateProp = typeof(TimelineEditor).GetProperty("state", BindingFlags.NonPublic | BindingFlags.Static);
+            if (s_TimelineStateProp == null)
                 return;
-            var state = stateProp.GetValue(null, null);
+            var state = s_TimelineStateProp.GetValue(null, null);
             if (state == null || ReferenceEquals(state, s_HookedTimelineState))
                 return;
             var evt = state.GetType().GetEvent("windowOnGuiStarted", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);

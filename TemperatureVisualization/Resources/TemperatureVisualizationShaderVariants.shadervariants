@@ -6,7 +6,7 @@ ShaderVariantCollection:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: ShaderVariants
+  m_Name: TemperatureVisualizationShaderVariants
   m_Shaders:
   - first: {fileID: 10770, guid: 0000000000000000f000000000000000, type: 0}
     second:
@@ -65,6 +65,11 @@ ShaderVariantCollection:
       variants:
       - keywords: 
         passType: 0
+  - first: {fileID: 4800000, guid: 68e6db2ebdc24f95958faec2be5558d6, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0
   - first: {fileID: 4800000, guid: c17132b1f77d20942aa75f8429c0f8bc, type: 3}
     second:
       variants:
@@ -81,20 +86,6 @@ ShaderVariantCollection:
       - keywords: 
         passType: 0
   - first: {fileID: 4800000, guid: e7857e9d0c934dc4f83f270f8447b006, type: 3}
-    second:
-      variants:
-      - keywords: 
-        passType: 0
-  - first: {fileID: 4800000, guid: 0849e84e3d62649e8882e9d6f056a017, type: 3}
-    second:
-      variants:
-      - keywords: 
-        passType: 0
-      - keywords: _RECONSTRUCT_NORMAL_LOW _SOURCE_DEPTH
-        passType: 0
-      - keywords: _SOURCE_DEPTH
-        passType: 0
-  - first: {fileID: 4800000, guid: e6e9a19c3678ded42a3bc431ebef7dbd, type: 3}
     second:
       variants:
       - keywords: 
@@ -118,7 +109,7 @@ ShaderVariantCollection:
       - keywords: _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS
           _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
         passType: 13
-  - first: {fileID: 4800000, guid: 68e6db2ebdc24f95958faec2be5558d6, type: 3}
+  - first: {fileID: 4800000, guid: e6e9a19c3678ded42a3bc431ebef7dbd, type: 3}
     second:
       variants:
       - keywords: 
@@ -128,30 +119,29 @@ ShaderVariantCollection:
       variants:
       - keywords: 
         passType: 0
+  - first: {fileID: 4800000, guid: 0849e84e3d62649e8882e9d6f056a017, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0
+      - keywords: _RECONSTRUCT_NORMAL_LOW _SOURCE_DEPTH
+        passType: 0
+      - keywords: _SOURCE_DEPTH
+        passType: 0
   - first: {fileID: 4800000, guid: f8e3c21a4b5d6e7f9012345678abcdef, type: 3}
     second:
       variants:
       - keywords: PROCEDURAL_INSTANCING_ON
         passType: 13
-  - first: {fileID: 4800000, guid: 3b7011bdc42503543afff4008648fc6f, type: 3}
-    second:
-      variants:
-      - keywords: 
-        passType: 13
-  - first: {fileID: 4800000, guid: def6be05b506dda4998e17bdca825d9d, type: 3}
-    second:
-      variants:
-      - keywords: 
-        passType: 13
-  - first: {fileID: 4800000, guid: 64ae8d5500d741948bb1f1fa7df1d663, type: 3}
-    second:
-      variants: []
-  - first: {fileID: 4800000, guid: ec5020a128e51ec47b36a13d6effd9ba, type: 3}
-    second:
-      variants: []
-  - first: {fileID: 4800000, guid: ff11a494bb3b0a14582cf069a0df1ff1, type: 3}
-    second:
-      variants: []
   - first: {fileID: 4800000, guid: 0657415bee4dfb64e8ae502b4eb15bb1, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: d51e37a92cdd1b9479025cba3759be09, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: d036dd5256c5307418e77cca601de0f0, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 4b1a7f0b8c84c534b95f1d06b4040a20, type: 3}
     second:
       variants: []

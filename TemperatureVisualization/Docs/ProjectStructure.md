@@ -4,12 +4,12 @@
 
 | 目录 | 命名空间 | 用途 |
 |------|----------|------|
-| `Scripts/` | `TemperatureVisualization` | 可复用核心库 |
-| `Demo/` | `TemperatureVisualization.Demo` | 演示场景、UI、摄像机、一键搭建 |
-| `Shaders/` | — | URP 着色器 |
-| `Docs/` | — | 文档 |
+| 包内 `Scripts/` | `TemperatureVisualization` | 可复用核心库 |
+| 包内 `Shaders/` | — | URP 着色器 |
+| 包内 `Docs/` | — | 文档 |
+| Sample `Demo/` | `TemperatureVisualization.Demo` | 演示场景、UI、摄像机、一键搭建 |
 
-集成到自己的项目时，**只引用 `Scripts/` + `Shaders/`**，不必包含 `Demo/`。
+集成到自己的项目时，**只引用包内 `Scripts/` + `Shaders/`**。演示在 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/TemperatureVisualization`。
 
 ## 核心目录
 
@@ -30,14 +30,16 @@ Scripts/
 │   └── MarchingCubesTables.cs
 ```
 
-## Demo 目录
+## Demo 目录（Sample）
 
 ```
-Demo/
-├── TemperatureVisualizationDemoSetup.cs   # 一键搭建
-├── TemperatureDemoCameraController.cs     # 轨道摄像机
-└── UI/
-    └── TemperatureDemoControlPanel.cs     # 演示 UI（含传感器调温）
+Assets/NonsensicalSamples/NonsensicalKit.Simulation/TemperatureVisualization/
+├── 温度可视化.unity
+└── Demo/
+    ├── TemperatureVisualizationDemoSetup.cs   # 一键搭建
+    ├── TemperatureDemoCameraController.cs     # 轨道摄像机
+    └── UI/
+        └── TemperatureDemoControlPanel.cs     # 演示 UI（含传感器调温）
 ```
 
 ## 数据流

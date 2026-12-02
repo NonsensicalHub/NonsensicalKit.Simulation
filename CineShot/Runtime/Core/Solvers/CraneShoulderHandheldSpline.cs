@@ -40,7 +40,7 @@ namespace CineShot.Core
     {
         public static void Solve(in ShotContext ctx, in RigParams p, ref CameraPose pose)
         {
-            Vector3 followPos = ctx.Follow.Valid ? ctx.Follow.Position : SolverMath.Anchor(in ctx);
+            Vector3 followPos = SolverMath.Anchor(in ctx);
             Quaternion followRot = ctx.Follow.Valid ? ctx.Follow.Rotation : Quaternion.identity;
             float side = p.I0 >= 0 ? 1f : -1f;
             Vector3 shoulder = followPos

@@ -17,6 +17,7 @@
 - `ParametricModelingShelves`：货架参数化生成、层间距调整与货位显隐示例。
 - `WarehouseSimulation`：出入库仿真。
 - `ScriptAnimation`：Timeline 脚本动画综合演示（路网、叉车、堆垛机、机械臂、开箱、缠膜）。菜单生成到 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/ScriptAnimation/`，播放时按数字键看单个展区。开箱滑条和缠膜机用 Tools → ScriptAnimation 打开。
+- `TemperatureVisualization`：温度场可视化演示（体积云图 / 切片 / 等温面）。核心库在包内 `TemperatureVisualization/`，演示场景在 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/TemperatureVisualization/`。
 ## CineShot
 
 - 运行时/编辑器：`CineShot/`（`NonsensicalKit.CineShot.Core`、`NonsensicalKit.CineShot.Output`、`NonsensicalKit.CineShot.Editor` 等）

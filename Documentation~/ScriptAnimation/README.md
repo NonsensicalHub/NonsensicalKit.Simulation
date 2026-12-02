@@ -1,7 +1,7 @@
 ﻿# ScriptAnimation
 
 兼容 Timeline 的脚本动画模块（PlayableDirector 驱动）。
-用于数字孪生场景中的路网移动、叉车取放货、堆垛机货位双轴运动、六轴机械臂点到点 IK；可与官方 Cinemachine Track 同 Timeline 对齐。
+用于数字孪生场景中的路网移动、叉车取放货、堆垛机货位双轴运动、六轴机械臂点到点 IK；镜头可与同 Timeline 的 CineShot Track 对齐，也可用官方 Cinemachine Track（不要两套同时拍同一主体）。
 
 命名空间：NonsensicalKit.ScriptAnimation（Runtime）/ .Editor / .Demo
 主轨：ScriptMovementTrack（移动/车体）、ScriptDedicatedTrack（机械臂 / 特效 / 世界旋转锁定等专用），均继承 ScriptAnimTrackBase。
@@ -74,7 +74,7 @@ Editor/       路网按钮、Clip 时长同步、Clip/Track 自定义 Inspector�
        缠膜机演示 → Samples~/ScriptAnimation/FilmWrapping（WrapPath + 喷嘴 + 膜带网格，独立场景）
 4. 新建 Timeline，添加 ScriptMovementTrack / ScriptDedicatedTrack，绑定上述组件
 5. 在轨上添加 Clip，配置参数；Track Inspector 用「按速度刷新本轨时长」
-6. 镜头用官方 Cinemachine Track，与脚本轨同 Timeline 对齐
+6. 镜头：用 CineShot Track（推荐，跟拍绑车体/货叉等实际在动的节点）或官方 Cinemachine Track，与脚本轨同 Timeline 对齐；不要两条镜头轨同时控制同一台主相机
 
 示例场景在 Samples~/ScriptAnimation（Package Manager 导入 ScriptAnimation）：
   ScriptAnimationDemo — 总览，播放后按数字键看单个展区
@@ -189,6 +189,8 @@ FilmWrap
    Target 指向要锁的节点。多车时各锁各的 Target；移动 Mixer 仅对「Target 属于本车层级」的活跃 Lock 在位移后再写一次。
 
 8. 车体 / 堆垛机 / 机械臂请先捕获 Home；无前序且未指定起点时用 Home，未配置会 Warning 并回退原点/零角。
+
+9. 与 CineShot 同 Timeline：本模块只在 Mixer `ProcessFrame` 写 Transform，CineShot 在 LateUpdate（order 80）再采样，不抢位姿。跟拍请绑 Actor / 货叉 / 平台 / 臂尖，不要绑静止的 ScriptAnimPoint。不要在 CineShotRig 之后（execution order > 80）再 `Evaluate` 本导演或改被跟拍节点。
 
 
 Demo 自检

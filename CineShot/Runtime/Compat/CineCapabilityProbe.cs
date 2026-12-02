@@ -74,6 +74,12 @@ namespace CineShot.Compat
                 return;
             }
 
+            if (!c.CinemachineV3)
+            {
+                WarnOnce.Log("cm.v2",
+                    "[Cine 兼容层] 检测到 Cinemachine 2.8，输出走 CM2 适配器，运镜与预览不受影响。");
+            }
+
             if (!c.UrpVolumeDof)
             {
                 WarnOnce.Log("dof.null",

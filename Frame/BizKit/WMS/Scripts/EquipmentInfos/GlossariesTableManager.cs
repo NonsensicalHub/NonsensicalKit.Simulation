@@ -8,6 +8,8 @@ namespace Frame.BizKit.WMS.Equipment
         
         public void UpDateInfo( Dictionary<string, string> info)
         {
+            if (manager == null || info == null)
+                return;
             manager.SetElement(info);
         }
     }

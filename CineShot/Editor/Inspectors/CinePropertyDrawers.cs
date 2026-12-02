@@ -119,13 +119,13 @@ namespace CineShot.Editor
         {
             switch (kind)
             {
-                case RigKind.Static: return "锚点相对偏移；P0/P1 为偏航/俯仰。";
-                case RigKind.DollyTrack: return "沿 A→B。侧向/高度相对轨道，不是世界 Y。";
+                case RigKind.Static: return "相对跟随的偏移；无跟随时相对世界原点。P0/P1 为偏航/俯仰。";
+                case RigKind.DollyTrack: return "沿 A→B，始终看注视点。侧向/高度相对轨道，不是世界 Y。";
                 case RigKind.Orbit: return "有跟随绕跟随；无则绕世界点 B。P0 起始角（0=+Z）。";
-                case RigKind.PushPull: return "距离推拉；A.x 可为结束 FOV，P3>0.5 联动。";
+                case RigKind.PushPull: return "相对跟随背后推拉；无跟随时相对世界原点沿 -Z。A.x 可为结束 FOV，P3>0.5 联动。";
                 case RigKind.Crane: return "A→B + 弧线。有跟随则 A/B 为相对偏移并整体跟随。";
-                case RigKind.Shoulder: return "过肩。I0≥0 右肩，<0 左肩。";
-                case RigKind.Handheld: return "相对偏移 A 为基座；P0 振幅 P1 频率。抖动后仍注视目标。";
+                case RigKind.Shoulder: return "过肩。相对跟随；无跟随时相对世界原点。I0≥0 右肩，<0 左肩。";
+                case RigKind.Handheld: return "基座相对跟随（无则世界原点）；P0 振幅 P1 频率。抖动后仍注视目标。";
                 case RigKind.SplineDolly: return "沿样条走；只瞄注视（无则跟随）。P2 前馈仅目标明显移动时生效。";
                 case RigKind.Pan: return "默认机位停、注视点摇。速度曲线控快慢；高级时机位可另走曲线。";
                 default: return string.Empty;
@@ -141,14 +141,13 @@ namespace CineShot.Editor
             switch (kind)
             {
                 case RigKind.Static:
-                    a = "相对偏移 A";
+                    a = "相对跟随偏移 A";
                     p0 = "偏航角（度）";
                     p1 = "俯仰角（度）";
                     break;
                 case RigKind.DollyTrack:
                     a = "轨道起点 A";
                     b = "轨道终点 B";
-                    p0 = "前馈预测时间（秒）";
                     p1 = "相对轨道侧向";
                     p2 = "相对轨道高度";
                     p3 = "Dutch 倾角";
@@ -185,7 +184,7 @@ namespace CineShot.Editor
                     i0 = "左右肩（≥0 右 / <0 左）";
                     break;
                 case RigKind.Handheld:
-                    a = "相对偏移 A";
+                    a = "相对跟随偏移 A";
                     p0 = "位置振幅";
                     p1 = "噪声频率";
                     p2 = "俯仰/方位抖动";

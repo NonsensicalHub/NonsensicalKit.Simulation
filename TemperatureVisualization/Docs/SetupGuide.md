@@ -8,10 +8,9 @@
 
 ## 方式一：Demo 一键搭建（推荐）
 
-1. 新建或打开 URP 场景。
-2. 菜单 **Temperature Visualization → Build Demo UI In Scene** 生成控制面板（直接写入当前场景）。
-3. 创建空物体，挂载 **`TemperatureVisualizationDemoSetup`**（`Demo/TemperatureVisualizationDemoSetup.cs`）。
-4. 运行 Play。
+1. 打开 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/TemperatureVisualization/温度可视化.unity`。
+2. 选中场景中的搭建物体，在 **`TemperatureVisualizationDemoSetup`** 上用 Inspector 按钮生成核心组件和 Demo UI。
+3. 运行 Play。
 
 Demo 会自动创建：
 
@@ -23,7 +22,7 @@ Demo 会自动创建：
 
 ### 更新 Demo UI
 
-UI 直接保存在场景中，不使用 Prefab。修改控件布局后重新执行菜单 **Build Demo UI In Scene**（会替换同名 `TemperatureDemoUI` 对象）。
+UI 直接保存在场景中，不使用 Prefab。修改控件布局后，在 `TemperatureVisualizationDemoSetup` 上重新执行生成 UI 的 Inspector 按钮（会替换同名 `TemperatureDemoUI` 对象）。
 
 ### 可视化模式说明
 

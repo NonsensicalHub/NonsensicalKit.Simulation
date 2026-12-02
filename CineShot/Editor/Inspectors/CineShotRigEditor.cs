@@ -21,8 +21,8 @@ namespace CineShot.Editor
         public const string EaseIn = "进入混入快慢。空则用上一镜淡出曲线。";
         public const string EaseOut = "给下一镜当混入曲线用（下一镜未指定混入时）。";
         public const string LookFollow =
-            "可空。注视决定朝向（缺省用跟随）；跟随决定锚点/圆心。\n" +
-            "可绑同一物体：用各自偏移（如注视抬高到头、跟随在脚）。";
+            "可空。注视决定朝向（缺省用跟随）；跟随决定机位锚点/圆心。\n" +
+            "不绑跟随时机位不跟注视点平移。要整机跟着走，两个都绑同一个物体。";
         public const string MatchKey = "铺轨内部键：镜头编号#行号，不是镜头参数。";
         public const string WriteTemplate = "勾选改模板（同模板片段一起变）；不勾选只改本片段覆写。";
         public const string FocusMode =
@@ -55,6 +55,14 @@ namespace CineShot.Editor
         public const string Storyboard = "按 shotGuid#行号匹配铺轨，不会整轨清空。";
         public const string PanSpeed = "时间→路程。空=平滑步进。";
         public const string CameraSpline = "摇镜高级开启后，机位沿此曲线动。";
+        public const string CopyCurrentPose =
+            "复制当前预览解算出的机位世界坐标（含叠化、构图、手持层）。不复制朝向和视场角。";
+        public const string CopySequenceEndPose =
+            "复制当前 Timeline 里结束最晚的 CineShot 片段的最后一帧机位。同刻结束则后开拍优先。不含进入叠化。";
+        public const string PastePose =
+            "写入当前选中/预览片段。静态、过肩、手持、默认摇镜：反解位置参数。\n" +
+            "轨道、摇臂、推拉、环绕、样条、高级摇镜：只改进起点，其它参数不动。\n" +
+            "走「改为直接写入镜头模板」开关；样条资产在片段上，始终改样条本身。";
         public const string Overrides =
             "点「覆写」改本片段；「模板」跟随镜头资产。手持层≠主机位「手持」参数。";
         public const string Priority =
@@ -314,15 +322,15 @@ namespace CineShot.Editor
         static void DrawShotPopup(SerializedProperty shotProp)
         {
             var current = shotProp.objectReferenceValue as ShotAsset;
-            string[] guids = AssetDatabase.FindAssets("t:ShotAsset");
-            var assets = new List<ShotAsset>();
-            var labels = new List<string>();
+            IReadOnlyList<ShotAsset> library = ShotLibrary.All;
+            var assets = new List<ShotAsset>(library.Count + 2);
+            var labels = new List<string>(library.Count + 2);
             assets.Add(null);
             labels.Add("（无）");
             int selected = 0;
-            for (int i = 0; i < guids.Length; i++)
+            for (int i = 0; i < library.Count; i++)
             {
-                var asset = AssetDatabase.LoadAssetAtPath<ShotAsset>(AssetDatabase.GUIDToAssetPath(guids[i]));
+                var asset = library[i];
                 if (asset == null)
                     continue;
                 assets.Add(asset);

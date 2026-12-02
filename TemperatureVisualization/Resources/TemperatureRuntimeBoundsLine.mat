@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: TemperatureRuntimeBoundsLine
-  m_Shader: {fileID: 4800000, guid: 64ae8d5500d741948bb1f1fa7df1d663, type: 3}
+  m_Shader: {fileID: 4800000, guid: d51e37a92cdd1b9479025cba3759be09, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats: []
-    m_Colors: []
+    m_Colors:
+    - _Color: {r: 0.19999996, g: 0.8, b: 1, a: 0.35}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
