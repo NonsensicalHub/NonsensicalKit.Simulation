@@ -52,7 +52,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// DurationSeconds 为 0 时瞬间切换。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/姿态改变-多目标 (PoseChangeAnimMax)")]
-    public class PoseChangeAnimMax : ScriptAnimActor
+    public class PoseChangeAnimMax : ScriptDedicatedActor
     {
         [Header("控制对象")]
         [Tooltip("被写入位姿的对象列表；为空则使用自身。")]

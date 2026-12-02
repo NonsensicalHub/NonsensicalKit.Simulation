@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NonsensicalKit.ScriptAnimation.Editor
 {
     /// <summary>
-    /// 路网配置窗口：整网收集/连边/排序命名，以及正交三视图可视化。
+    /// 路网配置窗口：整网收集/连边，以及正交三视图可视化。
     /// 单节点路径编辑（单向、断开、插点）在 PathNode Inspector 中进行。
     /// </summary>
     public class PathNetworkGraphWindow : EditorWindow
@@ -47,7 +47,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         private GUIStyle _axisLabelStyle;
 
         private PathNetwork _network;
-        private SerializedObject _networkSO;
         private Vector2 _configScroll;
         private Vector2 _pan;
         private float _zoom = 8f;
@@ -118,16 +117,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 return;
 
             _network = network;
-            RefreshSerializedObject();
             _fitPending = true;
             ClearInteraction(clearConnect: true);
             RebuildCache();
             Repaint();
-        }
-
-        private void RefreshSerializedObject()
-        {
-            _networkSO = _network != null ? new SerializedObject(_network) : null;
         }
 
         private void OnEnable()
@@ -137,7 +130,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             Selection.selectionChanged += OnEditorSelectionChanged;
             Undo.undoRedoPerformed += OnUndoRedo;
             TryBindFromSelection();
-            RefreshSerializedObject();
         }
 
         private void OnDisable()
@@ -162,7 +154,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
         private void OnUndoRedo()
         {
-            RefreshSerializedObject();
             InvalidateCache();
             EnsureCache();
             Repaint();
@@ -209,8 +200,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             else
             {
                 DrawNodeManagementSection();
-                EditorGUILayout.Space(6f);
-                DrawSortAndRenameSection();
             }
 
             EditorGUILayout.EndScrollView();
@@ -252,41 +241,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             if (GUILayout.Button("健康性检测（全连通）", GUILayout.Height(26f)))
             {
                 PathNetworkEditActions.CheckReachabilityHealth(_network);
-                Repaint();
-            }
-        }
-
-        private void DrawSortAndRenameSection()
-        {
-            EditorGUILayout.LabelField("排序与命名", EditorStyles.boldLabel);
-
-            if (GUILayout.Button("按位置排序子节点"))
-            {
-                PathNetworkEditActions.SortNodesByPosition(_network);
-                RebuildCache();
-                Repaint();
-            }
-
-            if (GUILayout.Button("按名字排序子节点"))
-            {
-                PathNetworkEditActions.SortNodesByName(_network);
-                RebuildCache();
-                Repaint();
-            }
-
-            if (_networkSO != null)
-            {
-                _networkSO.Update();
-                EditorGUILayout.PropertyField(
-                    _networkSO.FindProperty("m_renamePrefix"),
-                    new GUIContent("命名前缀", "自动命名时加在「类型序号」前面。为空则不加。"));
-                _networkSO.ApplyModifiedProperties();
-            }
-
-            if (GUILayout.Button("按连接状态自动命名"))
-            {
-                PathNetworkEditActions.AutoRenameNodes(_network, _networkSO);
-                RebuildCache();
                 Repaint();
             }
         }

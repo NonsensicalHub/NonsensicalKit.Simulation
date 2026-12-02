@@ -22,6 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "驱动 SwingFlipAnim：摇摆 → 翻转 → 再摇摆 → 翻回。\n" +
                 "运行时使用本 Clip 参数；新增时从组件写入默认值，可再改。\n" +
+                "两次摇摆到达峰值时会在 Marker 轨写入时间点（与组件首次/二次摇摆到位一致）。\n" +
                 "勾选 AutoSyncDuration 后，「按速度刷新本轨时长」会按序列估算时长。",
                 MessageType.Info);
 
@@ -36,6 +37,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     $"当前时长: {clipDur:F3} s\n" +
                     $"摇摆 {p.SwayAngle:F1}° / 翻转 {p.FlipAngle:F1}°",
                     MessageType.Info);
+
+                string peaks = SwingFlipPeakMarkerSync.Describe(timelineClip);
+                if (!string.IsNullOrEmpty(peaks))
+                    EditorGUILayout.HelpBox(peaks, MessageType.None);
             }
             else if (binding is ScriptAnimActor)
             {
@@ -82,7 +87,14 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         {
             ClipDrawOptions options = base.GetClipOptions(clip);
             options.highlightColor = s_color;
+            if (clip?.asset is SwingFlipClip)
+                SwingFlipPeakMarkerSync.RequestSync(clip.GetParentTrack()?.timelineAsset);
             return options;
+        }
+
+        public override void DrawBackground(TimelineClip clip, ClipBackgroundRegion region)
+        {
+            SwingFlipPeakMarkerSync.DrawPeaks(clip, region);
         }
 
         public override void OnCreate(TimelineClip clip, TrackAsset track, TimelineClip clonedFrom)
@@ -106,6 +118,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 ClipDurationSync.SetDuration(clip, 1.7f);
 
             UpdateDisplayName(clip, anim);
+            SwingFlipPeakMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
         }
 
         public override void OnClipChanged(TimelineClip clip)
@@ -117,9 +130,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             UpdateDisplayName(clip, anim);
 
             if (!swingClip.Data.AutoSyncDuration)
+            {
+                SwingFlipPeakMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
                 return;
+            }
 
             ClipDurationSync.TryAutoSyncTrack(clip);
+            SwingFlipPeakMarkerSync.Invalidate(clip.GetParentTrack()?.timelineAsset);
         }
 
         private static SwingFlipAnim ResolveBinding(TrackAsset track)

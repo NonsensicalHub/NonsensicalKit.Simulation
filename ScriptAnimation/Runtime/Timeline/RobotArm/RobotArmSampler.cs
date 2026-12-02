@@ -1287,6 +1287,10 @@ namespace NonsensicalKit.ScriptAnimation
                 h = (h * 397) ^ (arm.KeepTipDown ? 1 : 0);
                 h = (h * 397) ^ HashVec(arm.DownWorldAxis);
                 h = (h * 397) ^ (arm.HasHome ? 1 : 0);
+                h = (h * 397) ^ (arm.HasRestPose ? 1 : 0);
+                Transform root = arm.transform;
+                h = (h * 397) ^ HashVec(root.position);
+                h = (h * 397) ^ HashQuat(root.rotation);
                 float[] home = arm.HomeAngles;
                 for (int i = 0; i < n; i++)
                 {
@@ -1299,6 +1303,7 @@ namespace NonsensicalKit.ScriptAnimation
                         h = (h * 397) ^ s.MaxAngle.GetHashCode();
                     }
 
+                    h = (h * 397) ^ HashQuat(arm.GetRestLocalRotation(i));
                     if (home != null && i < home.Length)
                         h = (h * 397) ^ home[i].GetHashCode();
                 }
@@ -1314,6 +1319,18 @@ namespace NonsensicalKit.ScriptAnimation
                 int h = v.x.GetHashCode();
                 h = (h * 397) ^ v.y.GetHashCode();
                 h = (h * 397) ^ v.z.GetHashCode();
+                return h;
+            }
+        }
+
+        private static int HashQuat(Quaternion q)
+        {
+            unchecked
+            {
+                int h = q.x.GetHashCode();
+                h = (h * 397) ^ q.y.GetHashCode();
+                h = (h * 397) ^ q.z.GetHashCode();
+                h = (h * 397) ^ q.w.GetHashCode();
                 return h;
             }
         }

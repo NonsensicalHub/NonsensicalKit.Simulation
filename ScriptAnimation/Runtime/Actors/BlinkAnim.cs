@@ -8,7 +8,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/间隔显隐 (BlinkAnim)")]
-    public class BlinkAnim : ScriptAnimActor
+    public class BlinkAnim : ScriptDedicatedActor
     {
         [Header("目标")]
         [Tooltip("被切换显隐的对象；为空则使用自身。")]

@@ -13,9 +13,15 @@ namespace NonsensicalKit.ScriptAnimation
     {
         SequentialPositionAnim m_sequentialAnim;
         int m_robotArmMixerDebugTick;
+        bool m_worldLockWasDriving;
 
         protected override void OnMixerDestroyAfterPoseRestore(Playable playable)
         {
+            if (BoundActor is SwingFlipAnim swingFlip)
+                swingFlip.ClearBase();
+
+            InvalidateRobotArmPlanCaches();
+
             if (!HasInitialPose || BoundActor == null)
             {
                 if (m_sequentialAnim != null)
@@ -59,7 +65,10 @@ namespace NonsensicalKit.ScriptAnimation
                 }
 
                 if (BoundActor is FilmWrapAnim leaveWrap)
+                {
+                    leaveWrap.ClearRest();
                     leaveWrap.EndTimelineDrive();
+                }
 
                 if (BoundActor is FadeAnim leaveFade)
                     leaveFade.ClearRest();
@@ -140,10 +149,15 @@ namespace NonsensicalKit.ScriptAnimation
                 robotArm5.ApplyHomePose();
             else if (actor is WorldRotationLockAnim && HasInitialPose)
             {
-                // 仅首个 Lock Clip 之前：还原开场旋转。
-                // Clip 结束后由 holdEnd 认领且不写入，保留离开瞬间的局部旋转，随后随父节点自然转动。
-                InitialPose.Restore();
+                // 刚离开覆盖区间时还原开场旋转一次；之后停留在 Clip 外则跟手改姿态，
+                // 避免每帧把用户刚调好的旋转盖回第一次预览快照。
+                if (m_worldLockWasDriving)
+                    InitialPose.Restore();
+                else
+                    InitialPose = ScriptAnimControlledPose.Snapshot.Capture(actor);
             }
+
+            m_worldLockWasDriving = false;
         }
 
         protected override bool TryProcessInput(
@@ -420,6 +434,7 @@ namespace NonsensicalKit.ScriptAnimation
             // 仅覆盖区间内每帧写入世界旋转。
             // 结束后 hold：认领该帧但不写入——保留离开时的局部旋转，避免继续锁世界角，
             // 也不要落到 AfterNoActiveClip 把姿态瞬间还原成开场态。
+            m_worldLockWasDriving = true;
             if (holdEnd)
                 return true;
 
@@ -427,6 +442,21 @@ namespace NonsensicalKit.ScriptAnimation
                 lockAnim.ApplyWorldRotation(Quaternion.Euler(behaviour.Data.LockEulerAngles));
 
             return true;
+        }
+
+        void InvalidateRobotArmPlanCaches()
+        {
+            if (Clips == null)
+                return;
+
+            for (int i = 0; i < Clips.Length; i++)
+            {
+                PlayableAsset asset = Clips[i] != null ? Clips[i].asset as PlayableAsset : null;
+                if (asset is RobotArmClip armClip)
+                    armClip.InvalidatePlanCache();
+                else if (asset is RobotArm5Clip arm5Clip)
+                    arm5Clip.InvalidatePlanCache();
+            }
         }
 
         private void LogRobotArmMixerInputs(Playable playable, RobotArmAnim anim)

@@ -11,7 +11,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/机械臂 (RobotArmAnim)")]
-    public class RobotArmAnim : ScriptAnimActor
+    public class RobotArmAnim : ScriptDedicatedActor
     {
         public const int JointCountFixed = 6;
         /// <summary>兼容旧校验：六轴机械臂最少/标准轴数均为 6。</summary>

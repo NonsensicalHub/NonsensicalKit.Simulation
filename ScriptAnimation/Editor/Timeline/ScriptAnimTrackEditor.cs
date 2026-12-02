@@ -161,6 +161,27 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             PreferName(track, copiedFrom, "移动轨");
         }
 
+        public override bool IsBindingAssignableFrom(Object candidate, TrackAsset track) =>
+            ResolveBinding(candidate) != null;
+
+        public override Object GetBindingFrom(Object candidate, TrackAsset track) =>
+            ResolveBinding(candidate);
+
+        static Object ResolveBinding(Object candidate)
+        {
+            switch (candidate)
+            {
+                case ScriptMovementActor actor:
+                    return actor;
+                case GameObject go:
+                    return go.GetComponent<ScriptMovementActor>();
+                case Component component:
+                    return component.GetComponent<ScriptMovementActor>();
+                default:
+                    return null;
+            }
+        }
+
         internal static void PreferName(TrackAsset track, TrackAsset copiedFrom, string preferred)
         {
             if (track == null || copiedFrom != null || string.IsNullOrEmpty(preferred))
@@ -188,6 +209,27 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         public override void OnCreate(TrackAsset track, TrackAsset copiedFrom)
         {
             ScriptMovementTrackTimelineEditor.PreferName(track, copiedFrom, "专用轨");
+        }
+
+        public override bool IsBindingAssignableFrom(Object candidate, TrackAsset track) =>
+            ResolveBinding(candidate) != null;
+
+        public override Object GetBindingFrom(Object candidate, TrackAsset track) =>
+            ResolveBinding(candidate);
+
+        static Object ResolveBinding(Object candidate)
+        {
+            switch (candidate)
+            {
+                case ScriptDedicatedActor actor:
+                    return actor;
+                case GameObject go:
+                    return go.GetComponent<ScriptDedicatedActor>();
+                case Component component:
+                    return component.GetComponent<ScriptDedicatedActor>();
+                default:
+                    return null;
+            }
         }
     }
 }

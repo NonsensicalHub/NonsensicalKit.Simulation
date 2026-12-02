@@ -9,7 +9,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/对象切换 (ObjectSwitchAnim)")]
-    public class ObjectSwitchAnim : ScriptAnimActor
+    public class ObjectSwitchAnim : ScriptDedicatedActor
     {
         [Tooltip("候选对象列表（按索引选择显示）。可用「收集子物体」自动填充。")]
         [InspectorLabel("候选对象")]

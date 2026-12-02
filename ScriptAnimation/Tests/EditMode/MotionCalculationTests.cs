@@ -385,6 +385,73 @@ namespace NonsensicalKit.ScriptAnimation.Tests
                 data, actor, points, Quaternion.identity, pauses);
         }
 
+        [Test]
+        public void SwingFlip_PeakTimesMatchFirstExtremeOfEachSway()
+        {
+            var data = new SwingFlipClipData
+            {
+                StartDelay = 0.2f,
+                SwayDuration = 0.4f,
+                FlipDuration = 0.5f
+            };
+
+            var p = SwingFlipSampler.Resolve(null, data);
+            Assert.AreEqual(0.2f + 0.4f * 0.25f, p.FirstPeakTime, 1e-4f);
+            Assert.AreEqual(0.2f + 0.4f + 0.5f + 0.4f * 0.25f, p.SecondPeakTime, 1e-4f);
+
+            Assert.IsTrue(SwingFlipSampler.TryGetPeakLocalTimes(
+                null, data, p.TotalDuration, out double first, out double second));
+            Assert.AreEqual(p.FirstPeakTime, (float)first, 1e-4f);
+            Assert.AreEqual(p.SecondPeakTime, (float)second, 1e-4f);
+
+            Assert.IsTrue(SwingFlipSampler.TryGetPeakLocalTimes(
+                null, data, p.TotalDuration * 2f, out double scaledFirst, out double scaledSecond));
+            Assert.AreEqual(p.FirstPeakTime * 2f, (float)scaledFirst, 1e-4f);
+            Assert.AreEqual(p.SecondPeakTime * 2f, (float)scaledSecond, 1e-4f);
+        }
+
+        [Test]
+        public void SwingFlip_ClearBaseThenRecaptureUsesNewRotation()
+        {
+            var anim = CreateActor<SwingFlipAnim>("SwingFlip");
+            anim.transform.localRotation = Quaternion.Euler(0f, 10f, 0f);
+
+            anim.ApplyPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            anim.ApplySampledPose(25f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Greater(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 10f, 0f)), 1f);
+
+            anim.ClearBase();
+            anim.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            Assert.Less(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 90f, 0f)), 0.1f);
+            anim.ApplySampledPose(0f, 180f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Less(
+                Quaternion.Angle(
+                    anim.transform.localRotation,
+                    Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 180f, 0f)),
+                0.2f);
+        }
+
+        [Test]
+        public void SwingFlip_ExternalRotationChangeRebasesPreview()
+        {
+            var anim = CreateActor<SwingFlipAnim>("SwingFlipRebase");
+            anim.transform.localRotation = Quaternion.identity;
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            anim.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            Assert.Less(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 45f, 0f)), 0.1f);
+            anim.ApplySampledPose(20f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Less(
+                Quaternion.Angle(
+                    anim.transform.localRotation,
+                    Quaternion.Euler(0f, 45f, 0f) * Quaternion.Euler(20f, 0f, 0f)),
+                0.2f);
+        }
+
         PathNetwork CreateNetwork()
         {
             var go = new GameObject("Network");

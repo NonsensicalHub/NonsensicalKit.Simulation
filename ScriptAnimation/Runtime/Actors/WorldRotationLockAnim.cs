@@ -10,7 +10,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/世界旋转锁定 (WorldRotationLockAnim)")]
-    public class WorldRotationLockAnim : ScriptAnimActor
+    public class WorldRotationLockAnim : ScriptDedicatedActor
     {
         [Tooltip("需要锁定世界旋转的节点（如载物平台、货叉等）。")]
         [InspectorLabel("目标")]

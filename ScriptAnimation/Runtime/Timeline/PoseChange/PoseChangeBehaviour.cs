@@ -42,7 +42,13 @@ namespace NonsensicalKit.ScriptAnimation
         public bool EnsureIncomingResolved(TimelineClip timelineClip, ScriptAnimActor actor)
         {
             if (IncomingResolved)
-                return !ResolveFailed;
+            {
+                if (!IsCachedEndStale(actor))
+                    return !ResolveFailed;
+                IncomingResolved = false;
+                ResolveFailed = false;
+            }
+
             if (actor == null || Data == null)
                 return false;
 
@@ -107,6 +113,28 @@ namespace NonsensicalKit.ScriptAnimation
             ResolveFailed = false;
             IncomingResolved = true;
             return true;
+        }
+
+        bool IsCachedEndStale(ScriptAnimActor actor)
+        {
+            if (ResolveFailed || Data == null)
+                return false;
+
+            if (IsMultiTarget && actor is PoseChangeAnimMax maxAnim)
+            {
+                if (!PoseChangeSampler.TryResolveEndPose(maxAnim, Data.PoseName, out var end))
+                    return true;
+                return !PoseChangeSampler.PoseTRS.ArraysMatch(CachedEndMulti, end);
+            }
+
+            if (actor is IPoseChangeActor anim)
+            {
+                if (!PoseChangeSampler.TryResolveEndPose(anim, Data.PoseName, out var end))
+                    return true;
+                return !PoseChangeSampler.PoseTRS.Approximately(CachedEnd, end);
+            }
+
+            return false;
         }
     }
 }

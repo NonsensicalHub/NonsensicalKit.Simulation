@@ -19,7 +19,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// 可 <see cref="Trigger"/> 播放，也可绑定到 <see cref="ScriptAnimTrackBase"/> 用 <see cref="SwingFlipClip"/> 驱动。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/摇摆翻转 (SwingFlipAnim)")]
-    public class SwingFlipAnim : ScriptAnimActor
+    public class SwingFlipAnim : ScriptDedicatedActor
     {
         [Header("目标")]
         [Tooltip("为空则使用自身 Transform")]
@@ -63,6 +63,13 @@ namespace NonsensicalKit.ScriptAnimation
         private Quaternion m_baseLocalRotation;
         private float m_flipOffset;
         private bool m_baseCaptured;
+        private Transform m_capturedTarget;
+        private Quaternion m_lastWrittenLocalRotation;
+        private bool m_hasLastWritten;
+        private float m_lastSway;
+        private float m_lastFlip;
+        private SwingFlipAxis m_lastSwayAxis;
+        private SwingFlipAxis m_lastFlipAxis;
 
         public bool IsPlaying => m_routine != null;
 
@@ -105,8 +112,23 @@ namespace NonsensicalKit.ScriptAnimation
         /// <summary>记录当前本地旋转为基准姿态（Timeline / Trigger 共用）。</summary>
         public void CaptureBase()
         {
-            m_baseLocalRotation = Target.localRotation;
+            m_capturedTarget = Target;
+            m_baseLocalRotation = m_capturedTarget != null
+                ? m_capturedTarget.localRotation
+                : Quaternion.identity;
             m_baseCaptured = true;
+            m_hasLastWritten = false;
+        }
+
+        /// <summary>
+        /// 丢掉基准缓存。Timeline Mixer 销毁后必须调用，否则下次预览仍按旧旋转播放。
+        /// </summary>
+        public void ClearBase()
+        {
+            m_baseCaptured = false;
+            m_hasLastWritten = false;
+            m_flipOffset = 0f;
+            m_capturedTarget = null;
         }
 
         /// <summary>播放完整序列。播放中再次调用会被忽略。</summary>
@@ -151,11 +173,23 @@ namespace NonsensicalKit.ScriptAnimation
             SwingFlipAxis swayAxis,
             SwingFlipAxis flipAxis)
         {
+            Transform target = Target;
+            if (target == null)
+                return;
+
+            RebaseIfPoseChangedExternally(target);
             CaptureBaseIfNeeded();
             var euler = Vector3.zero;
             SetAxis(ref euler, swayAxis, swayAngle);
             SetAxis(ref euler, flipAxis, flipAngle);
-            Target.localRotation = m_baseLocalRotation * Quaternion.Euler(euler);
+            Quaternion written = m_baseLocalRotation * Quaternion.Euler(euler);
+            target.localRotation = written;
+            m_lastWrittenLocalRotation = written;
+            m_hasLastWritten = true;
+            m_lastSway = swayAngle;
+            m_lastFlip = flipAngle;
+            m_lastSwayAxis = swayAxis;
+            m_lastFlipAxis = flipAxis;
         }
 
         /// <summary>供 Timeline 采样：写入翻转偏移并应用姿态。</summary>
@@ -171,9 +205,34 @@ namespace NonsensicalKit.ScriptAnimation
 
         private void CaptureBaseIfNeeded()
         {
-            if (m_baseCaptured)
+            if (m_baseCaptured && m_capturedTarget == Target)
                 return;
             CaptureBase();
+        }
+
+        /// <summary>
+        /// 场景里改了控制对象旋转（而不是本组件写回去）时，按当前偏移重算基准，
+        /// 避免 Timeline 预览一直用第一次采样时的错误姿态。
+        /// </summary>
+        private void RebaseIfPoseChangedExternally(Transform target)
+        {
+            if (!m_baseCaptured || !m_hasLastWritten || target == null)
+                return;
+            if (m_capturedTarget != null && m_capturedTarget != target)
+            {
+                CaptureBase();
+                return;
+            }
+
+            if (Quaternion.Angle(target.localRotation, m_lastWrittenLocalRotation) < 0.05f)
+                return;
+
+            var euler = Vector3.zero;
+            SetAxis(ref euler, m_lastSwayAxis, m_lastSway);
+            SetAxis(ref euler, m_lastFlipAxis, m_lastFlip);
+            Quaternion offset = Quaternion.Euler(euler);
+            m_baseLocalRotation = target.localRotation * Quaternion.Inverse(offset);
+            m_capturedTarget = target;
         }
 
         private IEnumerator PlaySequence()

@@ -68,7 +68,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             PlayableDirector director = TimelineEditor.inspectedDirector;
             if (director == null)
-                return ActionValidity.NotApplicable;
+                return ActionValidity.Invalid;
 
             if (tracks.Any(t => t.lockedInHierarchy))
                 return ActionValidity.Invalid;
@@ -113,9 +113,11 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
         static bool BindingFitsTrack(Type trackType, Object binding)
         {
-            bool movementActor = binding is PathMoveActor || binding is StackerAnim;
-            bool movementTrack = typeof(ScriptMovementTrack).IsAssignableFrom(trackType);
-            return movementTrack == movementActor;
+            if (typeof(ScriptMovementTrack).IsAssignableFrom(trackType))
+                return binding is ScriptMovementActor;
+            if (typeof(ScriptDedicatedTrack).IsAssignableFrom(trackType))
+                return binding is ScriptDedicatedActor;
+            return binding is ScriptAnimActor;
         }
 
         static ActionValidity ValidateAnyScriptAnimTrack(
@@ -130,7 +132,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             PlayableDirector director = TimelineEditor.inspectedDirector;
             if (director == null)
-                return ActionValidity.NotApplicable;
+                return ActionValidity.Invalid;
 
             if (tracks.Any(t => t.lockedInHierarchy))
                 return ActionValidity.Invalid;
@@ -430,7 +432,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/机动/双拐点贝塞尔弯", MenuPriority.AddItem.addCustomClip + 5)]
+    [MenuEntry("添加/机动/双拐点贝塞尔弯", MenuPriority.AddItem.addCustomClip + 6)]
     class AddBezierDualCornerClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -449,7 +451,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/机动/倒车掉头", MenuPriority.AddItem.addCustomClip + 6)]
+    [MenuEntry("添加/机动/倒车掉头", MenuPriority.AddItem.addCustomClip + 7)]
     class AddReverseUTurnClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -468,7 +470,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/叉车取放", MenuPriority.AddItem.addCustomClip + 7)]
+    [MenuEntry("添加/设备/叉车取放", MenuPriority.AddItem.addCustomClip + 8)]
     class AddForkliftClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -487,7 +489,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/潜伏车取放", MenuPriority.AddItem.addCustomClip + 8)]
+    [MenuEntry("添加/设备/潜伏车取放", MenuPriority.AddItem.addCustomClip + 9)]
     class AddLatentAgvClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -506,7 +508,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/CTU 取放", MenuPriority.AddItem.addCustomClip + 9)]
+    [MenuEntry("添加/设备/CTU 取放", MenuPriority.AddItem.addCustomClip + 10)]
     class AddCtuClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -525,7 +527,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/穿梭车取放", MenuPriority.AddItem.addCustomClip + 10)]
+    [MenuEntry("添加/设备/穿梭车取放", MenuPriority.AddItem.addCustomClip + 11)]
     class AddShuttleClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -544,7 +546,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/堆垛机移动", MenuPriority.AddItem.addCustomClip + 11)]
+    [MenuEntry("添加/设备/堆垛机移动", MenuPriority.AddItem.addCustomClip + 12)]
     class AddStackerClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -563,7 +565,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/设备/堆垛机货叉", MenuPriority.AddItem.addCustomClip + 12)]
+    [MenuEntry("添加/设备/堆垛机货叉", MenuPriority.AddItem.addCustomClip + 13)]
     class AddStackerForkClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -582,7 +584,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/机械臂/六轴", MenuPriority.AddItem.addCustomClip + 13)]
+    [MenuEntry("添加/机械臂/六轴", MenuPriority.AddItem.addCustomClip + 14)]
     class AddRobotArmClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -669,7 +671,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         }
     }
 
-    [MenuEntry("添加/机械臂/五轴", MenuPriority.AddItem.addCustomClip + 14)]
+    [MenuEntry("添加/机械臂/五轴", MenuPriority.AddItem.addCustomClip + 15)]
     class AddRobotArm5ClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -755,7 +757,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             ScriptAnimAddClipUtility.ExecuteEffect<BlinkClip>(tracks);
     }
 
-    [MenuEntry("添加/表现/对象切换", MenuPriority.AddItem.addCustomClip + 25)]
+    [MenuEntry("添加/表现/对象切换", MenuPriority.AddItem.addCustomClip + 18)]
     class AddObjectSwitchClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -765,7 +767,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             ScriptAnimAddClipUtility.ExecuteEffect<ObjectSwitchClip>(tracks);
     }
 
-    [MenuEntry("添加/表现/摇摆翻转", MenuPriority.AddItem.addCustomClip + 18)]
+    [MenuEntry("添加/表现/摇摆翻转", MenuPriority.AddItem.addCustomClip + 19)]
     class AddSwingFlipClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -784,7 +786,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 });
     }
 
-    [MenuEntry("添加/表现/依次换位", MenuPriority.AddItem.addCustomClip + 19)]
+    [MenuEntry("添加/表现/依次换位", MenuPriority.AddItem.addCustomClip + 20)]
     class AddSequentialPositionClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks)
@@ -827,9 +829,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 if (duration <= 1e-6f)
                 {
                     EditorUtility.DisplayDialog(
-                        "Cannot add clip",
-                        "SequentialPositionAnim effective duration is 0.\nConfigure waypoint intervals first.",
-                        "OK");
+                        "无法添加片段",
+                        "依次换位的有效时长为 0。请先在 SequentialPositionAnim 上配置路点间隔。",
+                        "确定");
                     return false;
                 }
 
@@ -849,7 +851,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         }
     }
 
-    [MenuEntry("添加/表现/姿态改变", MenuPriority.AddItem.addCustomClip + 20)]
+    [MenuEntry("添加/表现/姿态改变", MenuPriority.AddItem.addCustomClip + 21)]
     class AddPoseChangeClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -862,7 +864,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             ScriptAnimAddClipUtility.ExecuteEffect<PoseChangeClip>(tracks);
     }
 
-    [MenuEntry("添加/表现/开箱", MenuPriority.AddItem.addCustomClip + 22)]
+    [MenuEntry("添加/表现/开箱", MenuPriority.AddItem.addCustomClip + 23)]
     class AddOpenBoxClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -872,7 +874,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             ScriptAnimAddClipUtility.ExecuteEffect<OpenBoxClip>(tracks);
     }
 
-    [MenuEntry("添加/表现/缠膜", MenuPriority.AddItem.addCustomClip + 21)]
+    [MenuEntry("添加/表现/缠膜", MenuPriority.AddItem.addCustomClip + 22)]
     class AddFilmWrapClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -882,7 +884,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             ScriptAnimAddClipUtility.ExecuteEffect<FilmWrapClip>(tracks);
     }
 
-    [MenuEntry("添加/表现/世界旋转锁定", MenuPriority.AddItem.addCustomClip + 23)]
+    [MenuEntry("添加/表现/世界旋转锁定", MenuPriority.AddItem.addCustomClip + 24)]
     class AddWorldRotationLockClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
@@ -936,7 +938,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         }
     }
 
-    [MenuEntry("添加/注释", MenuPriority.AddItem.addCustomClip + 24)]
+    [MenuEntry("添加/注释", MenuPriority.AddItem.addCustomClip + 25)]
     class AddCommentClipAction : TrackAction
     {
         public override ActionValidity Validate(IEnumerable<TrackAsset> tracks) =>
