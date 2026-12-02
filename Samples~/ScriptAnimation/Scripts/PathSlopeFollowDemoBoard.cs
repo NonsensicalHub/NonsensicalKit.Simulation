@@ -20,25 +20,25 @@ namespace NonsensicalKit.ScriptAnimation.Demo
         {
             new Lane
             {
-                Title = "水平对照\n跟随关闭",
+                Title = "水平对照\n不贴合坡道",
                 Position = new Vector3(-6f, 1.7f, -1.6f),
                 Color = new Color(0.82f, 0.84f, 0.86f)
             },
             new Lane
             {
-                Title = "先转后移\n跟随开启",
+                Title = "先转后移\n贴合坡道",
                 Position = new Vector3(-2f, 1.7f, -1.6f),
                 Color = new Color(1f, 0.62f, 0.28f)
             },
             new Lane
             {
-                Title = "边走边转\n跟随开启",
+                Title = "边走边转\n贴合坡道",
                 Position = new Vector3(2f, 1.7f, -1.6f),
                 Color = new Color(0.45f, 0.9f, 0.98f)
             },
             new Lane
             {
-                Title = "仅移动\n跟随开启",
+                Title = "仅移动\n贴合坡道",
                 Position = new Vector3(6f, 1.7f, -1.6f),
                 Color = new Color(0.45f, 0.95f, 0.58f)
             }
@@ -138,9 +138,9 @@ namespace NonsensicalKit.ScriptAnimation.Demo
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;
             text.text =
-                "坡道俯仰    PathMove · 跟随移动方向\n" +
+                "坡道俯仰    PathMove · 贴合坡道俯仰\n" +
                 "四辆车走同一条路：平地、上坡、平台、下坡，再到尽头折返，循环播放。\n" +
-                "灰  跟随关闭。上坡下坡车身保持水平。\n" +
+                "灰  贴合关闭。上坡下坡车身保持水平。\n" +
                 "橙  先转后移。到坡前先抬头或低头，对准了再走。折返时会先原地掉个头。\n" +
                 "青  边走边转。爬坡和掉头都在行进中慢慢对准。\n" +
                 "绿  仅移动。一进入坡段，车头立刻贴上当前路段的坡度。";

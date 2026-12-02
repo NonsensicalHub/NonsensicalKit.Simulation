@@ -16,7 +16,8 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("移动速度")]
         public float MoveSpeed = 2f;
 
-        [InspectorLabel("移动类型")]
+        [Tooltip("转向时机 / 时间预算：边走边转=行进中同步转；先转后移=路口前先转到位再走；仅移动=不预留转向时间，朝向按下方俯仰开关处理。上下坡要不要抬头低头由「贴合坡道俯仰」单独决定，与本项无关。")]
+        [InspectorLabel("转向方式")]
         public PathMoveMode MoveMode = PathMoveMode.FaceWhileMove;
 
         [Tooltip("度/秒。")]
@@ -27,8 +28,8 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("反向行驶")]
         public bool ReverseFacing;
 
-        [Tooltip("开启后，车体前方对准当前路段的三维方向，上坡和下坡会俯仰。仅移动会立刻摆正；先转后移会先对准再走；边走边转会在行进中逐渐对准。关闭时车体保持水平。")]
-        [InspectorLabel("跟随移动方向")]
+        [Tooltip("只决定目标朝向是否带坡度俯仰，不改变转向时机：开启时目标朝向上坡抬头、下坡低头；关闭时压平到水平面，只转 yaw。三种转向方式都会沿路径转向，本项不是「是否跟随方向」的开关。")]
+        [InspectorLabel("贴合坡道俯仰")]
         public bool FollowMoveDirection;
 
         [InspectorLabel("移动曲线")]

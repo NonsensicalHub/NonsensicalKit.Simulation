@@ -10,6 +10,14 @@ namespace NonsensicalKit.ScriptAnimation
         /// <summary>瞬间动作（Teleport / Duration=0 的交接姿态等）Timeline 占位帧数默认值。</summary>
         public const int DefaultInstantHoldFrames = 50;
 
+        /// <summary>
+        /// 退化路径（起终点重合 / 零长度）的 Clip 占位时长。
+        /// 与 <see cref="DefaultMinClipDuration"/> 的数值地板不同：这里要让 Clip 在 Timeline 上
+        /// 保持可见、可点选、能回去改配置，所以按瞬间动作占位帧数给一段肉眼可辨的长度。
+        /// </summary>
+        public static readonly float DegeneratePathHoldDuration =
+            TimeForFrames(DefaultInstantHoldFrames);
+
         public static float SafeSpeed(float speed) => Mathf.Max(DefaultMinClipDuration, speed);
 
         public static float TimeForDistance(float distance, float speed)

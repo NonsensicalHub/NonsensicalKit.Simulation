@@ -363,6 +363,72 @@ namespace NonsensicalKit.ScriptAnimation.Tests
             Assert.AreEqual(2, count);
         }
 
+        [Test]
+        public void DegeneratePath_KeepsVisibleHoldDuration()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("DegeneratePath");
+
+            // 起点终点同一个节点：TryFindPath 返回单节点，采样器补成两个重合点。
+            PathNetwork network = CreateNetwork();
+            PathNode same = CreateNode(network.transform, "Same", new Vector3(2f, 1f, 3f));
+            var data = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                RotateSpeed = 90f,
+                MoveMode = PathMoveMode.FaceWhileMove
+            };
+
+            var points = new List<Vector3>();
+            var pauses = new List<float>();
+            Assert.IsTrue(PathMoveSampler.TryResolveWorldPoints(
+                network, same, same, data, points, default, pauses));
+            Assert.AreEqual(2, points.Count);
+            Assert.Less(PathQuery.GetPolylineLength(points), 1e-6f);
+
+            // 零长度路径必须保留可见占位时长，不能压到 0.01s 让 Clip 看不见。
+            float expected = DurationUtility.DegeneratePathHoldDuration;
+            Assert.Greater(expected, 0.5f);
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+
+            // 三种转向方式统一处理。
+            data.MoveMode = PathMoveMode.RotateThenMove;
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+            data.MoveMode = PathMoveMode.MoveOnly;
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+
+            // 采样不抛异常，位置停在重合点。
+            var accum = new List<float>();
+            PathQuery.BuildAccum(points, accum, out float total);
+            PathMoveSampler.Sample(actor, data, points, accum, total, 1f, Quaternion.identity);
+            Assert.AreEqual(2f, actor.transform.position.x, 1e-4f);
+        }
+
+        [Test]
+        public void DegenerateDirectMove_KeepsVisibleHoldDuration()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("DegenerateDirect");
+            Transform point = CreatePoint("Same", new Vector3(4f, 1f, 2f));
+            var data = new DirectMoveClipData { MoveSpeed = 2f };
+
+            Assert.IsTrue(DirectMoveSampler.TryResolveEndpoints(
+                point, point, data, out Vector3 start, out Vector3 end));
+            Assert.AreEqual(start, end);
+
+            Assert.AreEqual(
+                DurationUtility.DegeneratePathHoldDuration,
+                DirectMoveSampler.EstimateDuration(data, actor, start, end),
+                1e-4f);
+        }
+
         float Estimate(PathMoveActor actor, PathMoveClipData data, bool corner)
         {
             PathNetwork network = CreateNetwork();

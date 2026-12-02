@@ -14,8 +14,8 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("移动速度")]
         [SerializeField] private float m_moveSpeed = 2f;
 
-        [Tooltip("移动类型：边走边转 / 先转后移 / 仅移动。")]
-        [InspectorLabel("移动类型")]
+        [Tooltip("新增 Clip 的默认转向时机：边走边转 / 先转后移 / 仅移动。坡度俯仰另由 Clip 的「贴合坡道俯仰」决定。")]
+        [InspectorLabel("转向方式")]
         [SerializeField] private PathMoveMode m_moveMode = PathMoveMode.FaceWhileMove;
 
         [Tooltip("新增 Clip 时写入的默认旋转速度（度/秒）。")]

@@ -81,6 +81,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             float len = PathQuery.GetPolylineLength(points);
+            if (len < 1e-6f)
+            {
+                bool sameNode = start != null && start == end;
+                messageType = MessageType.Error;
+                return
+                    $"路径长度为零，Clip 只会原地停留。已保留 {DurationUtility.DegeneratePathHoldDuration:F2} s 可见占位时长。\n" +
+                    (sameNode
+                        ? "起点和终点是同一个节点，请改选不同的终点节点。"
+                        : "起点与终点坐标重合，请检查终点偏移 / 节点位置。");
+            }
+
             float pauseSum = PathMoveSampler.SumPauseDurations(pauses);
             Quaternion incoming = ScriptAnimHomeResolver.ResolvePathMoveIncomingRotation(
                 timelineClip, actor, director, points,
@@ -108,9 +119,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 $"直线距离: {len:F2} m\n估算时长: {(est > 0f ? est.ToString("F3") : "-")} s\n" +
                 pauseNote +
                 $"Clip 速度: 移动 {clipAsset.Data.MoveSpeed:F2} m/s  旋转 {clipAsset.Data.RotateSpeed:F0} °/s\n" +
-                $"移动类型: {mode}\n" +
+                $"转向方式: {mode}\n" +
                 $"反向行驶: {(clipAsset.Data.ReverseFacing ? "开" : "关")}\n" +
-                $"跟随移动方向: {(clipAsset.Data.FollowMoveDirection ? "开" : "关")}\n" +
+                $"贴合坡道俯仰: {(clipAsset.Data.FollowMoveDirection ? "开" : "关")}\n" +
                 $"开场转角: {openAngle:F1}°（前序结束→第一段）\n" +
                 $"终点: {endPos}  yaw≈{endRot.eulerAngles.y:F1}°{lockNote}\n" +
                 "t=0 固定在起点。";
