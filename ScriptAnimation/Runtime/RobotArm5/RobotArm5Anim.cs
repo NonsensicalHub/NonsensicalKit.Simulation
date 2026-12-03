@@ -11,7 +11,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/五轴机械臂 (RobotArm5Anim)")]
-    public class RobotArm5Anim : ScriptAnimActor
+    public class RobotArm5Anim : ScriptDedicatedActor
     {
         public const int JointCountFixed = 5;
         public const int MinJointCount = JointCountFixed;

@@ -12,7 +12,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// </summary>
     [ExecuteAlways]
     [AddComponentMenu("ScriptAnimation/开箱 (OpenBoxAnim)")]
-    public class OpenBoxAnim : ScriptAnimActor
+    public class OpenBoxAnim : ScriptDedicatedActor
     {
         [Header("折叠：侧壁0=压扁 1=成型；顶/底盖 0=竖直 1=闭合 ±1=外翻/内合 90° ±2=再转 90°")]
         [Range(0f, 1f)]

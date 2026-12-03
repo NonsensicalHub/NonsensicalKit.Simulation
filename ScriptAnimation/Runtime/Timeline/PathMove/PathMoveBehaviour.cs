@@ -65,9 +65,14 @@ namespace NonsensicalKit.ScriptAnimation
             {
                 ResolveFailed = true;
                 Resolved = true;
-                Debug.LogWarning(
-                    $"[PathMove] 路径解析失败（需要有效 Start/End 节点） net={Network} start={StartNode} end={EndNode}",
-                    actor);
+                // 编辑 Timeline 时图会反复重建。路网或起终点还没拖齐时，Inspector 已有提示，控制台不报。
+                // 三者都在仍找不到路时，同一对象同一条文案只报一次，避免预览刷屏。
+                if (Network != null && StartNode != null && EndNode != null)
+                {
+                    ScriptAnimWarn.Once(
+                        actor,
+                        $"[PathMove] 路径解析失败（路网中找不到 Start→End） net={Network} start={StartNode} end={EndNode}");
+                }
                 return false;
             }
 

@@ -8,13 +8,20 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     static class ScriptAnimBindingCopy
     {
         public static bool IsMovementActor(Object binding) =>
-            binding is PathMoveActor || binding is StackerAnim;
+            binding is ScriptMovementActor;
+
+        public static bool IsDedicatedActor(Object binding) =>
+            binding is ScriptDedicatedActor;
 
         public static bool FitsTrack(ScriptAnimTrackBase track, Object binding)
         {
             if (track == null || binding == null)
                 return false;
-            return track is ScriptMovementTrack == IsMovementActor(binding);
+            if (track is ScriptMovementTrack)
+                return IsMovementActor(binding);
+            if (track is ScriptDedicatedTrack)
+                return IsDedicatedActor(binding);
+            return binding is ScriptAnimActor;
         }
 
         public static string TrackError(ScriptAnimTrackBase track, Object binding)
@@ -32,7 +39,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             string name = DisplayName(binding);
             if (track is ScriptMovementTrack)
                 return $"当前绑定的是{name}。移动轨请改绑路径车或堆垛机。";
-            return $"当前绑定的是{name}。这是移动组件，请改绑到移动轨。";
+            if (IsMovementActor(binding))
+                return $"当前绑定的是{name}。这是移动组件，请改绑到移动轨。";
+            return $"当前绑定的是{name}。专用轨请改绑机械臂、显隐、开箱、缠膜或世界旋转锁定。";
         }
 
         public static string InspectorMessage(ScriptAnimTrackBase track, Object binding)
@@ -94,6 +103,11 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 return $"当前绑定的是{DisplayName(binding)}，这是移动组件。请改绑到移动轨，" +
                        "或把本轨换成机械臂、显隐、开箱等专用组件。";
+            }
+
+            if (!IsDedicatedActor(binding))
+            {
+                return $"当前绑定的是{DisplayName(binding)}。专用轨只接受机械臂、显隐、开箱、缠膜或世界旋转锁定。";
             }
 
             return $"已绑定{DisplayName(binding)}。右键轨道，在「添加」里选对应片段。一条专用轨建议只放一种片段。";

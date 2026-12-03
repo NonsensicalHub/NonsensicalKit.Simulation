@@ -9,7 +9,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// 绑定到 <see cref="ScriptAnimTrackBase"/>，由 <see cref="FadeClip"/> 驱动。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/透明度 (FadeAnim)")]
-    public class FadeAnim : ScriptAnimActor
+    public class FadeAnim : ScriptDedicatedActor
     {
         [Serializable]
         private struct FadeTarget

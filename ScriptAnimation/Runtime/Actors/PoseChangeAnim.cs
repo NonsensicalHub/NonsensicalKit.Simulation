@@ -38,7 +38,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// DurationSeconds 为 0 时瞬间切换。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/姿态改变 (PoseChangeAnim)")]
-    public class PoseChangeAnim : ScriptAnimActor, IPoseChangeActor
+    public class PoseChangeAnim : ScriptDedicatedActor, IPoseChangeActor
     {
         [Header("控制对象")]
         [Tooltip("被写入位姿的对象；为空则使用自身。")]

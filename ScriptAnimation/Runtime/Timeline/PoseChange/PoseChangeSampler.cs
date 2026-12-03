@@ -42,6 +42,28 @@ namespace NonsensicalKit.ScriptAnimation
                 };
             }
 
+            public static bool Approximately(in PoseTRS a, in PoseTRS b)
+            {
+                return (a.Position - b.Position).sqrMagnitude < 1e-8f &&
+                       Quaternion.Angle(a.Rotation, b.Rotation) < 0.05f &&
+                       (a.Scale - b.Scale).sqrMagnitude < 1e-8f;
+            }
+
+            public static bool ArraysMatch(PoseTRS[] a, PoseTRS[] b)
+            {
+                if (ReferenceEquals(a, b))
+                    return true;
+                if (a == null || b == null || a.Length != b.Length)
+                    return false;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    if (!Approximately(a[i], b[i]))
+                        return false;
+                }
+
+                return true;
+            }
+
             public static PoseTRS Lerp(in PoseTRS a, in PoseTRS b, float t)
             {
                 return new PoseTRS

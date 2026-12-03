@@ -7,15 +7,15 @@ namespace NonsensicalKit.ScriptAnimation
     /// 堆垛机货位坐标移动请用 <see cref="StackerAnim"/>。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/路径移动 (PathMoveActor)")]
-    public class PathMoveActor : ScriptAnimActor
+    public class PathMoveActor : ScriptMovementActor
     {
         [Header("新增 Clip 默认值（写入 Clip，可再改）")]
         [Tooltip("新增移动类 Clip 时写入的默认移动速度（米/秒）。")]
         [InspectorLabel("移动速度")]
         [SerializeField] private float m_moveSpeed = 2f;
 
-        [Tooltip("移动类型：边走边转 / 先转后移 / 仅移动。")]
-        [InspectorLabel("移动类型")]
+        [Tooltip("新增 Clip 的默认转向时机：边走边转 / 先转后移 / 仅移动。坡度俯仰另由 Clip 的「贴合坡道俯仰」决定。")]
+        [InspectorLabel("转向方式")]
         [SerializeField] private PathMoveMode m_moveMode = PathMoveMode.FaceWhileMove;
 
         [Tooltip("新增 Clip 时写入的默认旋转速度（度/秒）。")]

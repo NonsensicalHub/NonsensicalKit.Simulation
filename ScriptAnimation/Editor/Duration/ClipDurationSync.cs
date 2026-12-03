@@ -105,7 +105,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             EditorUtility.SetDirty(track);
             if (syncCargoMarkers)
+            {
                 CargoSwapMarkerSync.SyncTimeline(track.timelineAsset);
+                SwingFlipPeakMarkerSync.SyncTimeline(track.timelineAsset);
+            }
             if (refreshTimeline)
                 TimelineEditor.Refresh(RefreshReason.ContentsModified);
 
@@ -162,6 +165,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             CargoSwapMarkerSync.SyncTimeline(asset);
+            SwingFlipPeakMarkerSync.SyncTimeline(asset);
             if (refreshTimeline && trackCount > 0)
                 TimelineEditor.Refresh(RefreshReason.ContentsModified);
 

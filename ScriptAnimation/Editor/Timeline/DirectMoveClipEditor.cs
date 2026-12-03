@@ -60,16 +60,26 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     float len = Vector3.Distance(startPos, endPos);
                     float est = DirectMoveSampler.EstimateDuration(
                         clipAsset.Data, actor, startPos, endPos);
-                    Quaternion incoming = ScriptAnimHomeResolver.ResolveDirectMoveIncomingRotation(
-                        timelineClip, actor, director);
-                    EditorGUILayout.HelpBox(
-                        $"直线距离: {len:F2} m\n估算时长: {(est > 0f ? est.ToString("F3") : "-")} s\n" +
-                        $"Clip 速度: {clipAsset.Data.MoveSpeed:F2} m/s\n" +
-                        $"朝向保持: yaw≈{incoming.eulerAngles.y:F1}°（全程不旋转）\n" +
-                        $"起点: {FormatEndpoint(clipAsset.Data.UseStartWorldPosition, start, startPos)}\n" +
-                        $"终点: {FormatEndpoint(clipAsset.Data.UseEndWorldPosition, end, endPos)}\n" +
-                        "t=0 固定在起点；时长刷新请用 Track。",
-                        MessageType.Info);
+                    if (len < 1e-6f)
+                    {
+                        EditorGUILayout.HelpBox(
+                            $"起终点重合，Clip 只会原地停留。已保留 {DurationUtility.DegeneratePathHoldDuration:F2} s 可见占位时长。\n" +
+                            "请改选不同的起点 / 终点，或修改终点偏移。",
+                            MessageType.Error);
+                    }
+                    else
+                    {
+                        Quaternion incoming = ScriptAnimHomeResolver.ResolveDirectMoveIncomingRotation(
+                            timelineClip, actor, director);
+                        EditorGUILayout.HelpBox(
+                            $"直线距离: {len:F2} m\n估算时长: {(est > 0f ? est.ToString("F3") : "-")} s\n" +
+                            $"Clip 速度: {clipAsset.Data.MoveSpeed:F2} m/s\n" +
+                            $"朝向保持: yaw≈{incoming.eulerAngles.y:F1}°（全程不旋转）\n" +
+                            $"起点: {FormatEndpoint(clipAsset.Data.UseStartWorldPosition, start, startPos)}\n" +
+                            $"终点: {FormatEndpoint(clipAsset.Data.UseEndWorldPosition, end, endPos)}\n" +
+                            "t=0 固定在起点；时长刷新请用 Track。",
+                            MessageType.Info);
+                    }
                 }
                 else
                 {

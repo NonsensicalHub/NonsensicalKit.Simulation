@@ -34,15 +34,27 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         {
             var network = (PathNetwork)target;
             EditorGUILayout.HelpBox(
-                "先收集子节点，再按邻近自动连边。改线、插入节点和命名在路网图里做。",
+                "先收集子节点，再按邻近自动连边。改线和插入节点在路网图里做。",
                 MessageType.None);
 
             if (GUILayout.Button("收集子节点", GUILayout.Height(24f)))
                 PathNetworkEditActions.CollectNodes(network);
+            if (GUILayout.Button("按位置排序子节点", GUILayout.Height(24f)))
+                PathNetworkEditActions.SortNodesByPosition(network);
+            if (GUILayout.Button("按名字排序子节点", GUILayout.Height(24f)))
+                PathNetworkEditActions.SortNodesByName(network);
             if (GUILayout.Button("按邻近自动连边", GUILayout.Height(24f)))
                 PathNetworkEditActions.AutoLinkNeighbors(network);
             if (GUILayout.Button("打开路网图", GUILayout.Height(28f)))
                 PathNetworkGraphWindow.Open(network);
+
+            serializedObject.Update();
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("m_renamePrefix"),
+                new GUIContent("命名前缀", "自动命名时加在「类型序号」前面。为空则不加。"));
+            serializedObject.ApplyModifiedProperties();
+            if (GUILayout.Button("按连接状态自动命名", GUILayout.Height(24f)))
+                PathNetworkEditActions.AutoRenameNodes(network, serializedObject);
 
             serializedObject.Update();
             bool refreshCache = false;

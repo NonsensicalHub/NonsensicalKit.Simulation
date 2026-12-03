@@ -40,7 +40,17 @@ namespace NonsensicalKit.ScriptAnimation
 
             public float TotalDuration =>
                 StartDelay + SwayDuration + FlipDuration + SwayDuration + FlipDuration;
+
+            /// <summary>第一次钟摆到达第一侧最大角（相对序列绝对时间）。</summary>
+            public float FirstPeakTime => StartDelay + SwayDuration * PeakFraction;
+
+            /// <summary>第二次钟摆到达第一侧最大角（相对序列绝对时间）。</summary>
+            public float SecondPeakTime =>
+                StartDelay + SwayDuration + FlipDuration + SwayDuration * PeakFraction;
         }
+
+        /// <summary>钟摆第一段占比，与 <see cref="EvaluateSway"/> / 组件事件一致。</summary>
+        public const float PeakFraction = 0.25f;
 
         public static SequenceParams Resolve(SwingFlipAnim anim, SwingFlipClipData data)
         {
@@ -65,6 +75,32 @@ namespace NonsensicalKit.ScriptAnimation
         public static float EstimateDuration(SwingFlipAnim anim, SwingFlipClipData data)
         {
             return Mathf.Max(0.01f, Resolve(anim, data).TotalDuration);
+        }
+
+        /// <summary>
+        /// 两次摇摆峰值在 Clip 本地时间轴上的位置（已按 Clip 时长相对内容时长拉伸）。
+        /// </summary>
+        public static bool TryGetPeakLocalTimes(
+            SwingFlipAnim anim,
+            SwingFlipClipData data,
+            double clipDuration,
+            out double firstPeak,
+            out double secondPeak)
+        {
+            firstPeak = 0d;
+            secondPeak = 0d;
+            if (clipDuration <= 1e-8d)
+                return false;
+
+            SequenceParams p = Resolve(anim, data);
+            float content = p.TotalDuration;
+            if (content <= 1e-5f)
+                return false;
+
+            double scale = clipDuration / content;
+            firstPeak = p.FirstPeakTime * scale;
+            secondPeak = p.SecondPeakTime * scale;
+            return secondPeak > firstPeak + 1e-8d;
         }
 
         public static void Sample(SwingFlipAnim anim, SwingFlipClipData data, float normalizedTime)
@@ -141,7 +177,7 @@ namespace NonsensicalKit.ScriptAnimation
         private static float EvaluateSway(in SequenceParams p, float localTime, bool forward)
         {
             float d = p.SwayDuration;
-            float t1 = d * 0.25f;
+            float t1 = d * PeakFraction;
             float t2 = d * 0.5f;
             float first = forward ? p.SwayAngle : -p.SwayAngle;
             float second = -first;
@@ -161,7 +197,7 @@ namespace NonsensicalKit.ScriptAnimation
             }
 
             t -= t2;
-            float t3 = d * 0.25f;
+            float t3 = d * PeakFraction;
             {
                 float u = Ease01(p.Ease, t3 > 1e-6f ? t / t3 : 1f);
                 return Mathf.LerpUnclamped(second, 0f, u);

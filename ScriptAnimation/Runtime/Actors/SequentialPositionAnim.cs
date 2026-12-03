@@ -8,7 +8,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// Clip 播放前结束后对控制对象隐藏；播放中显示并跳到对应路点。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/依次换位 (SequentialPositionAnim)")]
-    public class SequentialPositionAnim : ScriptAnimActor
+    public class SequentialPositionAnim : ScriptDedicatedActor
     {
         [Header("控制对象")]
         [Tooltip("被移动且 SetActive 显隐的对象；为空则使用自身。")]

@@ -11,7 +11,7 @@ namespace NonsensicalKit.ScriptAnimation
     /// 位置解析：优先 <see cref="WarehouseManager"/>，否则用 <see cref="CellPositionTable"/>。
     /// </summary>
     [AddComponentMenu("ScriptAnimation/堆垛机 (StackerAnim)")]
-    public class StackerAnim : ScriptAnimActor
+    public class StackerAnim : ScriptMovementActor
     {
         [Header("货位坐标解析")]
         [Tooltip("有仓库时：通过 WarehouseManager.GetRuntimeBinData 解析")]

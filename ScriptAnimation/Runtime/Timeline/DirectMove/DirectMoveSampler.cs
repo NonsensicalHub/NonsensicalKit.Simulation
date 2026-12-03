@@ -52,8 +52,9 @@ namespace NonsensicalKit.ScriptAnimation
             float speed = DurationUtility.SafeSpeed(data.MoveSpeed);
 
             float distance = Vector3.Distance(start, end);
+            // 端点重合给可见占位时长，避免 Clip 在 Timeline 上缩成 0.01s 无法点选修复。
             return distance < 1e-6f
-                ? 0.01f
+                ? DurationUtility.DegeneratePathHoldDuration
                 : DurationUtility.TimeForDistance(distance, speed);
         }
 

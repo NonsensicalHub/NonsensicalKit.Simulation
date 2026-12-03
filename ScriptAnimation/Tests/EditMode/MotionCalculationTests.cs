@@ -363,6 +363,72 @@ namespace NonsensicalKit.ScriptAnimation.Tests
             Assert.AreEqual(2, count);
         }
 
+        [Test]
+        public void DegeneratePath_KeepsVisibleHoldDuration()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("DegeneratePath");
+
+            // 起点终点同一个节点：TryFindPath 返回单节点，采样器补成两个重合点。
+            PathNetwork network = CreateNetwork();
+            PathNode same = CreateNode(network.transform, "Same", new Vector3(2f, 1f, 3f));
+            var data = new PathMoveClipData
+            {
+                MoveSpeed = 2f,
+                RotateSpeed = 90f,
+                MoveMode = PathMoveMode.FaceWhileMove
+            };
+
+            var points = new List<Vector3>();
+            var pauses = new List<float>();
+            Assert.IsTrue(PathMoveSampler.TryResolveWorldPoints(
+                network, same, same, data, points, default, pauses));
+            Assert.AreEqual(2, points.Count);
+            Assert.Less(PathQuery.GetPolylineLength(points), 1e-6f);
+
+            // 零长度路径必须保留可见占位时长，不能压到 0.01s 让 Clip 看不见。
+            float expected = DurationUtility.DegeneratePathHoldDuration;
+            Assert.Greater(expected, 0.5f);
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+
+            // 三种转向方式统一处理。
+            data.MoveMode = PathMoveMode.RotateThenMove;
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+            data.MoveMode = PathMoveMode.MoveOnly;
+            Assert.AreEqual(
+                expected,
+                PathMoveSampler.EstimateDuration(data, actor, points, Quaternion.identity, pauses),
+                1e-4f);
+
+            // 采样不抛异常，位置停在重合点。
+            var accum = new List<float>();
+            PathQuery.BuildAccum(points, accum, out float total);
+            PathMoveSampler.Sample(actor, data, points, accum, total, 1f, Quaternion.identity);
+            Assert.AreEqual(2f, actor.transform.position.x, 1e-4f);
+        }
+
+        [Test]
+        public void DegenerateDirectMove_KeepsVisibleHoldDuration()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("DegenerateDirect");
+            Transform point = CreatePoint("Same", new Vector3(4f, 1f, 2f));
+            var data = new DirectMoveClipData { MoveSpeed = 2f };
+
+            Assert.IsTrue(DirectMoveSampler.TryResolveEndpoints(
+                point, point, data, out Vector3 start, out Vector3 end));
+            Assert.AreEqual(start, end);
+
+            Assert.AreEqual(
+                DurationUtility.DegeneratePathHoldDuration,
+                DirectMoveSampler.EstimateDuration(data, actor, start, end),
+                1e-4f);
+        }
+
         float Estimate(PathMoveActor actor, PathMoveClipData data, bool corner)
         {
             PathNetwork network = CreateNetwork();
@@ -383,6 +449,73 @@ namespace NonsensicalKit.ScriptAnimation.Tests
                 network, start, end, data, points, default, pauses));
             return PathMoveSampler.EstimateDuration(
                 data, actor, points, Quaternion.identity, pauses);
+        }
+
+        [Test]
+        public void SwingFlip_PeakTimesMatchFirstExtremeOfEachSway()
+        {
+            var data = new SwingFlipClipData
+            {
+                StartDelay = 0.2f,
+                SwayDuration = 0.4f,
+                FlipDuration = 0.5f
+            };
+
+            var p = SwingFlipSampler.Resolve(null, data);
+            Assert.AreEqual(0.2f + 0.4f * 0.25f, p.FirstPeakTime, 1e-4f);
+            Assert.AreEqual(0.2f + 0.4f + 0.5f + 0.4f * 0.25f, p.SecondPeakTime, 1e-4f);
+
+            Assert.IsTrue(SwingFlipSampler.TryGetPeakLocalTimes(
+                null, data, p.TotalDuration, out double first, out double second));
+            Assert.AreEqual(p.FirstPeakTime, (float)first, 1e-4f);
+            Assert.AreEqual(p.SecondPeakTime, (float)second, 1e-4f);
+
+            Assert.IsTrue(SwingFlipSampler.TryGetPeakLocalTimes(
+                null, data, p.TotalDuration * 2f, out double scaledFirst, out double scaledSecond));
+            Assert.AreEqual(p.FirstPeakTime * 2f, (float)scaledFirst, 1e-4f);
+            Assert.AreEqual(p.SecondPeakTime * 2f, (float)scaledSecond, 1e-4f);
+        }
+
+        [Test]
+        public void SwingFlip_ClearBaseThenRecaptureUsesNewRotation()
+        {
+            var anim = CreateActor<SwingFlipAnim>("SwingFlip");
+            anim.transform.localRotation = Quaternion.Euler(0f, 10f, 0f);
+
+            anim.ApplyPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            anim.ApplySampledPose(25f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Greater(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 10f, 0f)), 1f);
+
+            anim.ClearBase();
+            anim.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            Assert.Less(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 90f, 0f)), 0.1f);
+            anim.ApplySampledPose(0f, 180f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Less(
+                Quaternion.Angle(
+                    anim.transform.localRotation,
+                    Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 180f, 0f)),
+                0.2f);
+        }
+
+        [Test]
+        public void SwingFlip_ExternalRotationChangeRebasesPreview()
+        {
+            var anim = CreateActor<SwingFlipAnim>("SwingFlipRebase");
+            anim.transform.localRotation = Quaternion.identity;
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            anim.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            anim.ApplySampledPose(0f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+
+            Assert.Less(Quaternion.Angle(anim.transform.localRotation, Quaternion.Euler(0f, 45f, 0f)), 0.1f);
+            anim.ApplySampledPose(20f, 0f, SwingFlipAxis.X, SwingFlipAxis.Y);
+            Assert.Less(
+                Quaternion.Angle(
+                    anim.transform.localRotation,
+                    Quaternion.Euler(0f, 45f, 0f) * Quaternion.Euler(20f, 0f, 0f)),
+                0.2f);
         }
 
         PathNetwork CreateNetwork()

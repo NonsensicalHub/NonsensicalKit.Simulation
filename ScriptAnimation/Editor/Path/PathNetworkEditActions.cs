@@ -112,6 +112,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             Undo.RegisterFullObjectHierarchyUndo(network.gameObject, "Sort Path Nodes By Position");
             network.SortNodesByPosition();
             EditorUtility.SetDirty(network);
+            PathNetworkGraphWindow.NotifyNetworkChanged(network);
         }
 
         public static void SortNodesByName(PathNetwork network)
@@ -119,6 +120,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             Undo.RegisterFullObjectHierarchyUndo(network.gameObject, "Sort Path Nodes By Name");
             network.SortNodesByName();
             EditorUtility.SetDirty(network);
+            PathNetworkGraphWindow.NotifyNetworkChanged(network);
         }
 
         public static void AutoRenameNodes(PathNetwork network, SerializedObject serializedObject)
@@ -139,6 +141,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             serializedObject.Update();
+            PathNetworkGraphWindow.NotifyNetworkChanged(network);
         }
 
         public static void ApplyShortestPathOneWay(PathNetwork network, PathNode start, PathNode goal)

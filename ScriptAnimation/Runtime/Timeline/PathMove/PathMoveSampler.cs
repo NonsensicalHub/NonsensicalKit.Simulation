@@ -290,11 +290,14 @@ namespace NonsensicalKit.ScriptAnimation
             float speed = DurationUtility.SafeSpeed(data.MoveSpeed);
 
             float pathLength = PathQuery.GetPolylineLength(worldPoints);
-            float moveTime = pathLength < 1e-6f
-                ? 0.01f
-                : DurationUtility.TimeForDistance(pathLength, speed);
-
             float pauseTime = SumPauseDurations(pauseDurations);
+
+            // 退化路径（起终点重合）给可见占位时长，避免 Clip 在 Timeline 上缩成 0.01s 无法点选修复。
+            // 判定放在模式分支之前，三种转向方式统一处理。
+            if (pathLength < 1e-6f)
+                return Mathf.Max(DurationUtility.DegeneratePathHoldDuration, pauseTime);
+
+            float moveTime = DurationUtility.TimeForDistance(pathLength, speed);
 
             if (mode == PathMoveMode.MoveOnly || mode == PathMoveMode.FaceWhileMove)
                 return Mathf.Max(0.01f, moveTime + pauseTime);

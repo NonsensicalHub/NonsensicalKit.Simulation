@@ -19,7 +19,7 @@ namespace NonsensicalKit.ScriptAnimation
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [AddComponentMenu("ScriptAnimation/缠膜 (FilmWrapAnim)")]
-    public class FilmWrapAnim : ScriptAnimActor
+    public class FilmWrapAnim : ScriptDedicatedActor
     {
         public const string WrapShaderName = "NonsensicalKit/ScriptAnimation/FilmWrap";
 

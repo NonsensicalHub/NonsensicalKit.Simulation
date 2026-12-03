@@ -27,7 +27,9 @@ namespace NonsensicalKit.ScriptAnimation
     [TrackClipType(typeof(StackerClip), false)]
     [TrackClipType(typeof(StackerForkClip), false)]
     [TrackClipType(typeof(CommentClip), false)]
-    [TrackBindingType(typeof(ScriptAnimActor))]
+    // None：禁止拖入时「没有组件也照样建轨」。默认 All 含 AllowCreateComponent，
+    // 任意 GameObject 都会同时弹出移动轨和专用轨。
+    [TrackBindingType(typeof(ScriptMovementActor), TrackBindingFlags.None)]
     public class ScriptMovementTrack : ScriptAnimTrackBase
     {
         public override Playable CreateTrackMixer(PlayableGraph graph, GameObject go, int inputCount)
