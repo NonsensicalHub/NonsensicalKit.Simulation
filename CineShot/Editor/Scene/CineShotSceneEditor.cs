@@ -138,6 +138,8 @@ namespace CineShot.Editor
         static PropertyInfo s_InspectedSequenceTime;
         static PropertyInfo s_TimelineStateProp;
         static Type s_GameViewType;
+        static UnityEngine.Object[] s_GameViews;
+        static double s_GameViewsTime;
         static PreviewContext s_Built;
         static bool s_BuiltFollow;
         static float s_BuiltManual;
@@ -250,6 +252,7 @@ namespace CineShot.Editor
             if (ctx == null)
                 return;
 
+            BeginGizmoColors(ctx);
             EventType eventType = Event.current.type;
             if (eventType == EventType.Repaint)
                 DrawFrustumsAndTargets(ctx);
@@ -502,7 +505,7 @@ namespace CineShot.Editor
             if (!TrySolveClip(ctx.Director, prev, prevLocal, ctx.Rig, out prevPose, out fromAim))
                 return current;
             blendU = ShotBlend.Factor(window, ctx.LocalTime, curve);
-            return ShotBlend.Apply(mode, ctx.Clip.blendDuration, overlap, ctx.LocalTime, true, in prevPose, in current, curve);
+            return ShotBlend.Apply(in prevPose, in current, blendU);
         }
 
         static CameraPose Match(PreviewContext ctx, CameraPose pose, double overlap, EasingAsset curve)
@@ -711,10 +714,27 @@ namespace CineShot.Editor
                 s_GameViewType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.GameView");
             if (s_GameViewType == null)
                 return;
-            var views = Resources.FindObjectsOfTypeAll(s_GameViewType);
-            for (int i = 0; i < views.Length; i++)
+            // GameView 开关不频繁；扫描结果缓存 1 秒，窗口被销毁或过期才重扫，避免拖动预览时反复全量查找
+            bool stale = s_GameViews == null || EditorApplication.timeSinceStartup - s_GameViewsTime > 1.0;
+            if (!stale)
             {
-                var window = views[i] as EditorWindow;
+                for (int i = 0; i < s_GameViews.Length; i++)
+                {
+                    if (s_GameViews[i] == null)
+                    {
+                        stale = true;
+                        break;
+                    }
+                }
+            }
+            if (stale)
+            {
+                s_GameViews = Resources.FindObjectsOfTypeAll(s_GameViewType);
+                s_GameViewsTime = EditorApplication.timeSinceStartup;
+            }
+            for (int i = 0; i < s_GameViews.Length; i++)
+            {
+                var window = s_GameViews[i] as EditorWindow;
                 if (window != null)
                     window.Repaint();
             }
@@ -749,25 +769,57 @@ namespace CineShot.Editor
             s_Rig = null;
         }
 
+        static CineGizmoColors s_GizmoColors = CineGizmoColors.Default;
+        static GUIStyle s_GizmoLabelStyle;
+        static Color s_GizmoLabelStyleColor;
+
+        static void BeginGizmoColors(PreviewContext ctx)
+        {
+            s_GizmoColors = ctx != null && ctx.Rig != null ? ctx.Rig.GizmoColors : CineGizmoColors.Default;
+        }
+
+        static void GizmoLabel(Vector3 position, string text)
+        {
+            DrawGizmoLabel(position, text, s_GizmoColors.label);
+        }
+
+        /// <summary>gizmo 提示文本。默认白走原生样式保持原观感；其它颜色用缓存样式。</summary>
+        internal static void DrawGizmoLabel(Vector3 position, string text, Color color)
+        {
+            if (color.r >= 1f && color.g >= 1f && color.b >= 1f && color.a >= 1f)
+            {
+                Handles.Label(position, text);
+                return;
+            }
+            if (s_GizmoLabelStyle == null)
+                s_GizmoLabelStyle = new GUIStyle(EditorStyles.whiteLabel);
+            if (s_GizmoLabelStyleColor != color)
+            {
+                s_GizmoLabelStyle.normal.textColor = color;
+                s_GizmoLabelStyleColor = color;
+            }
+            Handles.Label(position, text, s_GizmoLabelStyle);
+        }
+
         static void DrawFrustumsAndTargets(PreviewContext ctx)
         {
             var pose = ctx.Pose;
-            Handles.color = new Color(0.35f, 0.75f, 1f, 0.95f);
+            Handles.color = s_GizmoColors.frustum;
             DrawFrustum(pose.Position, pose.Rotation, pose.Fov, pose.NearClip, Mathf.Min(pose.FarClip, 8f));
-            Handles.Label(pose.Position, " 镜头 " + ctx.Shot.displayName);
+            GizmoLabel(pose.Position, " 镜头 " + ctx.Shot.displayName);
 
             if (ctx.LookSample.Valid)
             {
-                Handles.color = new Color(1f, 0.85f, 0.2f, 0.9f);
+                Handles.color = s_GizmoColors.lookAt;
                 Handles.DrawDottedLine(pose.Position, ctx.LookSample.Position, 4f);
                 Handles.SphereHandleCap(0, ctx.LookSample.Position, Quaternion.identity, HandleUtility.GetHandleSize(ctx.LookSample.Position) * 0.08f, EventType.Repaint);
-                Handles.Label(ctx.LookSample.Position, " 注视");
+                GizmoLabel(ctx.LookSample.Position, " 注视");
             }
             if (ctx.FollowSample.Valid)
             {
-                Handles.color = new Color(0.4f, 1f, 0.55f, 0.9f);
+                Handles.color = s_GizmoColors.follow;
                 Handles.DrawWireDisc(ctx.Anchor, Vector3.up, HandleUtility.GetHandleSize(ctx.Anchor) * 0.15f);
-                Handles.Label(ctx.Anchor, " 跟随");
+                GizmoLabel(ctx.Anchor, " 跟随");
             }
         }
 
@@ -781,9 +833,9 @@ namespace CineShot.Editor
 
             float fov = point.fov > 1f ? point.fov : ctx.Pose.Fov;
             float near = Mathf.Max(0.05f, ctx.Pose.NearClip);
-            Handles.color = new Color(1f, 0.45f, 0.85f, 0.95f);
+            Handles.color = s_GizmoColors.matchPoint;
             DrawFrustum(point.position, point.rotation, fov, near, Mathf.Min(ctx.Pose.FarClip, 8f));
-            Handles.Label(point.position, " 匹配帧");
+            GizmoLabel(point.position, " 匹配帧");
 
             if (!MatchPointEditState.IsFor(ctx.Clip) || !MatchPointEditState.Edit)
                 return;
@@ -908,7 +960,7 @@ namespace CineShot.Editor
             {
                 Vector3 world = ctx.Look.TransformPoint(ctx.LookOffset);
                 float size = HandleUtility.GetHandleSize(world) * 0.12f;
-                Handles.color = new Color(1f, 0.75f, 0.15f, 1f);
+                Handles.color = s_GizmoColors.lookAtPath;
                 EditorGUI.BeginChangeCheck();
 #if UNITY_2022_1_OR_NEWER
                 Vector3 moved = Handles.FreeMoveHandle(world, size, Vector3.one * 0.05f, Handles.SphereHandleCap);
@@ -930,9 +982,9 @@ namespace CineShot.Editor
                 p.A = Quaternion.Inverse(ctx.AnchorRot) * (moved - ctx.Anchor);
                 WriteRig(ctx, p, "调整静态偏移");
             }
-            Handles.color = new Color(0.4f, 0.8f, 1f, 0.8f);
+            Handles.color = s_GizmoColors.rigGuide;
             Handles.DrawDottedLine(ctx.Anchor, world, 4f);
-            Handles.Label(world, " 机位偏移");
+            GizmoLabel(world, " 机位偏移");
         }
 
         static void DrawDolly(PreviewContext ctx, RigParams p)
@@ -951,9 +1003,9 @@ namespace CineShot.Editor
                 p.B = b;
                 WriteRig(ctx, p, "调整轨道终点");
             }
-            Handles.color = new Color(0.4f, 0.85f, 1f, 0.45f);
+            Handles.color = s_GizmoColors.rigGuide;
             Handles.DrawLine(p.A, p.B);
-            Handles.color = Color.cyan;
+            Handles.color = s_GizmoColors.rigPath;
             Vector3 prev = DollyTrackSolver.PointOnTrack(in p, 0f);
             for (int s = 1; s <= 16; s++)
             {
@@ -977,9 +1029,9 @@ namespace CineShot.Editor
                 p.P2 = Vector3.Dot(delta, up);
                 WriteRig(ctx, p, "调整相对轨道偏移");
             }
-            Handles.Label(p.A, " 轨道起点");
-            Handles.Label(p.B, " 轨道终点");
-            Handles.Label(cam, " 相对轨道偏移");
+            GizmoLabel(p.A, " 轨道起点");
+            GizmoLabel(p.B, " 轨道终点");
+            GizmoLabel(cam, " 相对轨道偏移");
         }
 
         static void DrawOrbit(PreviewContext ctx, RigParams p)
@@ -990,7 +1042,7 @@ namespace CineShot.Editor
             Vector3 dir = new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang));
             float radius = Mathf.Max(0.2f, Mathf.Abs(p.P2));
             Vector3 handle = center + dir * radius + Vector3.up * p.P3;
-            Handles.color = new Color(0.5f, 0.85f, 1f, 0.7f);
+            Handles.color = s_GizmoColors.rigGuide;
             Handles.DrawWireDisc(center + Vector3.up * p.P3, Vector3.up, radius);
             if (!follow)
             {
@@ -1001,7 +1053,7 @@ namespace CineShot.Editor
                     p.B = movedCenter;
                     WriteRig(ctx, p, "调整环绕圆心");
                 }
-                Handles.Label(p.B, " 圆心");
+                GizmoLabel(p.B, " 圆心");
             }
             EditorGUI.BeginChangeCheck();
             Vector3 moved = Handles.PositionHandle(handle, Quaternion.identity);
@@ -1015,7 +1067,7 @@ namespace CineShot.Editor
                 p.P0 = newAng - p.P1 * ctx.LocalTime;
                 WriteRig(ctx, p, "调整环绕");
             }
-            Handles.Label(handle, " 环绕机位");
+            GizmoLabel(handle, " 环绕机位");
         }
 
         static void DrawPush(PreviewContext ctx, RigParams p)
@@ -1026,7 +1078,7 @@ namespace CineShot.Editor
             back.Normalize();
             Vector3 start = ctx.Anchor + back * p.P0 + Vector3.up * p.P2;
             Vector3 end = ctx.Anchor + back * p.P1 + Vector3.up * p.P2;
-            Handles.color = Color.white;
+            Handles.color = s_GizmoColors.rigGuide;
             Handles.DrawLine(start, end);
             EditorGUI.BeginChangeCheck();
             Vector3 ms = Handles.PositionHandle(start, Quaternion.LookRotation(back));
@@ -1043,14 +1095,14 @@ namespace CineShot.Editor
                 p.P1 = Mathf.Max(0.2f, Vector3.Dot(me - ctx.Anchor, back));
                 WriteRig(ctx, p, "调整推拉终点");
             }
-            Handles.Label(start, " 起始距离");
-            Handles.Label(end, " 结束距离");
+            GizmoLabel(start, " 起始距离");
+            GizmoLabel(end, " 结束距离");
         }
 
         static void DrawCrane(PreviewContext ctx, RigParams p)
         {
             Vector3 origin = ctx.FollowSample.Valid ? ctx.FollowSample.Position : Vector3.zero;
-            Handles.color = Color.cyan;
+            Handles.color = s_GizmoColors.rigPath;
             Vector3 prev = CraneSolver.Point(in p, 0f, origin);
             for (int s = 1; s <= 24; s++)
             {
@@ -1085,12 +1137,12 @@ namespace CineShot.Editor
                 p.P2 = bulge.z;
                 WriteRig(ctx, p, "调整摇臂弧线");
             }
-            Handles.Label(start, " 起点");
-            Handles.Label(end, " 终点");
-            Handles.Label(mid, " 弧线");
+            GizmoLabel(start, " 起点");
+            GizmoLabel(end, " 终点");
+            GizmoLabel(mid, " 弧线");
             if (ctx.LookSample.Valid)
             {
-                Handles.color = new Color(1f, 0.75f, 0.15f, 0.8f);
+                Handles.color = s_GizmoColors.lookAt;
                 Handles.DrawDottedLine(ctx.Pose.Position, ctx.LookSample.Position, 3f);
             }
         }
@@ -1114,7 +1166,7 @@ namespace CineShot.Editor
                 p.I0 = local.x >= 0f ? 1 : -1;
                 WriteRig(ctx, p, "调整过肩机位");
             }
-            Handles.Label(shoulder, p.I0 >= 0 ? " 右肩" : " 左肩");
+            GizmoLabel(shoulder, p.I0 >= 0 ? " 右肩" : " 左肩");
         }
 
         static void DrawPan(PreviewContext ctx, RigParams p)
@@ -1125,9 +1177,9 @@ namespace CineShot.Editor
             bool lookSpline = PanSolver.HasPath(solve.Spline);
             bool cameraSpline = PanSolver.Advanced(in p) && PanSolver.HasPath(solve.CameraSpline);
 
-            Handles.color = new Color(1f, 0.75f, 0.15f, 0.9f);
+            Handles.color = s_GizmoColors.lookAtPath;
             if (lookSpline)
-                DrawSplinePath(ctx.Clip.spline, "调整摇镜曲线");
+                DrawSplinePath(ctx.Clip.spline);
             else
             {
                 Vector3 prev = lookOrigin + p.B;
@@ -1161,12 +1213,12 @@ namespace CineShot.Editor
                     p.P2 = bulge.z;
                     WriteRig(ctx, p, "调整摇镜注视弧线");
                 }
-                Handles.Label(mid, " 注视弧线");
+                GizmoLabel(mid, " 注视弧线");
             }
 
-            Handles.color = new Color(0.4f, 0.85f, 1f, 0.9f);
+            Handles.color = s_GizmoColors.rigGuide;
             if (cameraSpline)
-                DrawSplinePath(ctx.Clip.cameraSpline, "调整摇镜曲线");
+                DrawSplinePath(ctx.Clip.cameraSpline);
             else
             {
                 DrawMoved(cameraOrigin + p.A, " 机位", out Vector3 camMoved, out bool camChanged);
@@ -1177,7 +1229,7 @@ namespace CineShot.Editor
                 }
             }
 
-            Handles.color = new Color(1f, 0.92f, 0.4f, 0.7f);
+            Handles.color = s_GizmoColors.lookAt;
             Handles.DrawDottedLine(ctx.Pose.Position, PanSolver.LookPoint(in solve, in p, PanSolver.Progress(in solve)), 3f);
         }
 
@@ -1186,32 +1238,17 @@ namespace CineShot.Editor
             EditorGUI.BeginChangeCheck();
             moved = Handles.PositionHandle(world, Quaternion.identity);
             changed = EditorGUI.EndChangeCheck();
-            Handles.Label(world, label);
+            GizmoLabel(world, label);
         }
 
-        static void DrawSplinePath(CineSpline spline, string undoName)
+        static void DrawSplinePath(CineSpline spline)
         {
             if (spline == null || spline.knots == null)
                 return;
-            Vector3 prev = spline.Evaluate(0f);
-            for (int s = 1; s <= 24; s++)
-            {
-                Vector3 point = spline.Evaluate(s / 24f);
-                Handles.DrawLine(prev, point);
-                prev = point;
-            }
-            for (int i = 0; i < spline.knots.Length; i++)
-            {
-                EditorGUI.BeginChangeCheck();
-                Vector3 moved = Handles.PositionHandle(spline.knots[i], Quaternion.identity);
-                if (EditorGUI.EndChangeCheck())
-                {
-                    Undo.RecordObject(spline, undoName);
-                    spline.knots[i] = moved;
-                    EditorUtility.SetDirty(spline);
-                }
-                Handles.Label(spline.knots[i], " 点" + (i + 1));
-            }
+            // 选中样条资产时由 CineSplineSceneEditor 画，避免叠两套手柄
+            if (Selection.activeObject == spline)
+                return;
+            CineSplineSceneEditor.Draw(spline, s_GizmoColors, true);
         }
 
         static void DrawHandheld(PreviewContext ctx, RigParams p)
@@ -1226,7 +1263,7 @@ namespace CineShot.Editor
                     p.A = Quaternion.Inverse(ctx.AnchorRot) * (movedBase - ctx.Anchor);
                     WriteRig(ctx, p, "调整手持基座");
                 }
-                Handles.Label(world, " 手持基座");
+                GizmoLabel(world, " 手持基座");
             }
 
             // 橙色球 = 抖动振幅 P0：沿机位右轴拖动，半径即振幅
@@ -1234,7 +1271,7 @@ namespace CineShot.Editor
             Vector3 axis = ctx.Pose.Rotation * Vector3.right;
             float amp = Mathf.Max(0.02f, p.P0);
             float handle = Mathf.Clamp(HandleUtility.GetHandleSize(origin) * 0.12f, 0.04f, 0.2f);
-            Handles.color = new Color(1f, 0.45f, 0.3f, 0.85f);
+            Handles.color = s_GizmoColors.handheld;
             Handles.DrawWireDisc(origin, ctx.Pose.Rotation * Vector3.forward, amp);
             Handles.DrawDottedLine(origin, origin + axis * amp, 3f);
             EditorGUI.BeginChangeCheck();
@@ -1244,7 +1281,7 @@ namespace CineShot.Editor
                 p.P0 = Mathf.Max(0f, Vector3.Dot(moved - origin, axis));
                 WriteRig(ctx, p, "调整手持振幅");
             }
-            Handles.Label(origin + axis * amp, " 振幅 " + p.P0.ToString("0.00"));
+            GizmoLabel(origin + axis * amp, " 振幅 " + p.P0.ToString("0.00"));
         }
 
         static void DrawSpline(PreviewContext ctx)
@@ -1252,16 +1289,16 @@ namespace CineShot.Editor
             var spline = ctx.Clip != null ? ctx.Clip.spline : null;
             if (spline == null || spline.knots == null)
             {
-                Handles.Label(ctx.Pose.Position, " 未指定样条");
+                GizmoLabel(ctx.Pose.Position, " 未指定样条");
                 return;
             }
-            Handles.color = new Color(1f, 0.55f, 0.2f, 0.9f);
-            DrawSplinePath(spline, "调整样条控制点");
+            Handles.color = s_GizmoColors.splinePath;
+            DrawSplinePath(spline);
             if (ctx.LookSample.Valid)
             {
-                Handles.color = new Color(1f, 0.85f, 0.2f, 0.85f);
+                Handles.color = s_GizmoColors.lookAt;
                 Handles.DrawDottedLine(ctx.Pose.Position, ctx.LookSample.Position, 3f);
-                Handles.Label(ctx.LookSample.Position, " 注视");
+                GizmoLabel(ctx.LookSample.Position, " 注视");
             }
         }
 

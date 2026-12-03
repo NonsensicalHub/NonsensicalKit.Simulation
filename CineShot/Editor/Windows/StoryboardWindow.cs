@@ -133,7 +133,7 @@ namespace CineShot.Editor
                     row.shotGuid = picked != null ? picked.Id : string.Empty;
                     EditorUtility.SetDirty(m_Sequence);
                 }
-                row.duration = EditorGUI.DoubleField(new Rect(rect.x + w * 0.35f, y, 54, 18), new GUIContent(string.Empty, "时长（秒）"), row.duration);
+                row.duration = EditorGUI.DoubleField(new Rect(rect.x + w * 0.35f, y, 54, 18), CineGuiContent.Get(string.Empty, "时长（秒）"), row.duration);
                 var modeRect = new Rect(rect.x + w * 0.35f + 58, y, 110, 18);
                 modeRect = CineHelp.Trim(modeRect, CineTips.Blend);
                 row.blendMode = (ShotBlendMode)EditorGUI.EnumPopup(modeRect, row.blendMode);
@@ -144,7 +144,7 @@ namespace CineShot.Editor
                     row.blendDuration = EditorGUI.FloatField(durRect, row.blendDuration);
                     noteX += 72f;
                 }
-                row.note = EditorGUI.TextField(new Rect(noteX, y, rect.xMax - noteX, 18), new GUIContent(string.Empty, "备注"), row.note ?? string.Empty);
+                row.note = EditorGUI.TextField(new Rect(noteX, y, rect.xMax - noteX, 18), CineGuiContent.Get(string.Empty, "备注"), row.note ?? string.Empty);
                 row.rowIndex = index;
             };
             m_List.onReorderCallback = list =>

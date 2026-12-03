@@ -10,6 +10,7 @@ namespace CineShot.Core
         [SerializeField] Component m_OutputVcam;
         [SerializeField] Component m_GameVcam;
         [SerializeField] float m_MinTargetDistance = 0.35f;
+        [SerializeField] CineGizmoColors m_GizmoColors = CineGizmoColors.Default;
 
         readonly FocusSolver m_FocusSolver = new FocusSolver();
         readonly FocusRequest[] m_FocusBuffer = new FocusRequest[8];
@@ -37,6 +38,21 @@ namespace CineShot.Core
         public ShotAsset ActiveShot { get { return m_ActiveShot; } }
         public Component OutputVcam { get { return m_OutputVcam; } }
         public Component GameVcam { get { return m_GameVcam; } }
+        public CineGizmoColors GizmoColors
+        {
+            get
+            {
+                // 旧资产没有这组字段时全是 0，按默认色画，避免 Scene 预览消失
+                if (m_GizmoColors.label.a <= 0f && m_GizmoColors.frustum.a <= 0f)
+                    return CineGizmoColors.Default;
+                return m_GizmoColors;
+            }
+        }
+
+        public void ResetGizmoColors()
+        {
+            m_GizmoColors = CineGizmoColors.Default;
+        }
 
         public void SetActiveShot(ShotAsset shot)
         {

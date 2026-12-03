@@ -24,7 +24,7 @@ namespace CineShot.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             var asset = property.FindPropertyRelative("asset");
-            EditorGUI.PropertyField(position, asset, new GUIContent(string.IsNullOrEmpty(label.text) ? "Timeline 资产" : label.text));
+            EditorGUI.PropertyField(position, asset, CineGuiContent.Get(string.IsNullOrEmpty(label.text) ? "Timeline 资产" : label.text));
         }
     }
 
@@ -47,7 +47,7 @@ namespace CineShot.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             RigKind kind = ResolveKind(property);
-            label = new GUIContent(string.IsNullOrEmpty(label.text) ? "机位参数" : label.text);
+            label = CineGuiContent.Get(string.IsNullOrEmpty(label.text) ? "机位参数" : label.text);
 
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
             line = CineHelp.Trim(line, Hint(kind));
@@ -90,7 +90,7 @@ namespace CineShot.Editor
         {
             if (p == null || string.IsNullOrEmpty(label))
                 return;
-            EditorGUI.PropertyField(new Rect(x, y, w, EditorGUIUtility.singleLineHeight), p, new GUIContent(label));
+            EditorGUI.PropertyField(new Rect(x, y, w, EditorGUIUtility.singleLineHeight), p, CineGuiContent.Get(label));
             y += EditorGUIUtility.singleLineHeight + 1f;
         }
 
@@ -227,14 +227,14 @@ namespace CineShot.Editor
         {
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
             property.isExpanded = EditorGUI.Foldout(line, property.isExpanded,
-                new GUIContent(string.IsNullOrEmpty(label.text) ? "目标偏移" : label.text, label.tooltip), true);
+                CineGuiContent.Get(string.IsNullOrEmpty(label.text) ? "目标偏移" : label.text, label.tooltip), true);
             if (!property.isExpanded) return;
             EditorGUI.indentLevel++;
             float y = line.yMax + 2f;
             float h = EditorGUIUtility.singleLineHeight;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("lookAtOffset"), new GUIContent("注视偏移"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("lookAtOffset"), CineGuiContent.Get("注视偏移"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("followOffset"), new GUIContent("跟随偏移"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("followOffset"), CineGuiContent.Get("跟随偏移"));
             EditorGUI.indentLevel--;
         }
     }
@@ -253,7 +253,7 @@ namespace CineShot.Editor
         {
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
             property.isExpanded = EditorGUI.Foldout(line, property.isExpanded,
-                new GUIContent(string.IsNullOrEmpty(label.text) ? "焦点配置" : label.text, CineTips.DofMode), true);
+                CineGuiContent.Get(string.IsNullOrEmpty(label.text) ? "焦点配置" : label.text, CineTips.DofMode), true);
             if (!property.isExpanded)
                 return;
             EditorGUI.indentLevel++;
@@ -264,27 +264,27 @@ namespace CineShot.Editor
             var dofMode = property.FindPropertyRelative("dofMode");
             CineHelp.DofPopup(new Rect(x, y, w, h), dofMode);
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("damping"), new GUIContent("对焦阻尼", CineTips.DofDamping));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("damping"), CineGuiContent.Get("对焦阻尼", CineTips.DofDamping));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("maxFocusSpeed"), new GUIContent("最大对焦速度", CineTips.DofMaxSpeed));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("maxFocusSpeed"), CineGuiContent.Get("最大对焦速度", CineTips.DofMaxSpeed));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("pullDuration"), new GUIContent("拉焦时长", CineTips.DofPull));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("pullDuration"), CineGuiContent.Get("拉焦时长", CineTips.DofPull));
             y += h + 1f;
             bool bokeh = dofMode != null && dofMode.intValue == (int)DofMode.Bokeh;
             bool dofOn = dofMode != null && dofMode.intValue != (int)DofMode.Off;
             using (new EditorGUI.DisabledScope(!dofOn))
             {
-                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("aperture"), new GUIContent("光圈 F", CineTips.DofAperture));
+                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("aperture"), CineGuiContent.Get("光圈 F", CineTips.DofAperture));
                 y += h + 1f;
             }
             using (new EditorGUI.DisabledScope(!bokeh))
             {
-                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("focalLength"), new GUIContent("焦距（毫米）", CineTips.DofFocalLength));
+                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("focalLength"), CineGuiContent.Get("焦距（毫米）", CineTips.DofFocalLength));
                 y += h + 1f;
-                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("bladeCount"), new GUIContent("光圈叶片", CineTips.DofBlades));
+                EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("bladeCount"), CineGuiContent.Get("光圈叶片", CineTips.DofBlades));
                 y += h + 1f;
             }
-            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("hyperfocalCircleOfConfusion"), new GUIContent("超焦距弥散圈", CineTips.DofCoc));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), property.FindPropertyRelative("hyperfocalCircleOfConfusion"), CineGuiContent.Get("超焦距弥散圈", CineTips.DofCoc));
             EditorGUI.indentLevel--;
         }
     }
@@ -304,16 +304,16 @@ namespace CineShot.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
-            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, new GUIContent("手持层"), true);
+            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, CineGuiContent.Get("手持层"), true);
             if (!property.isExpanded) return;
             EditorGUI.indentLevel++;
             float y = line.yMax + 2f;
             EditorGUI.PropertyField(new Rect(position.x, y, position.width, EditorGUIUtility.singleLineHeight),
-                property.FindPropertyRelative("enabled"), new GUIContent("启用手持抖动"));
+                property.FindPropertyRelative("enabled"), CineGuiContent.Get("启用手持抖动"));
             y += EditorGUIUtility.singleLineHeight + 2f;
             var parms = property.FindPropertyRelative("parameters");
             float ph = EditorGUI.GetPropertyHeight(parms, true);
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, ph), parms, new GUIContent("抖动参数"), true);
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, ph), parms, CineGuiContent.Get("抖动参数"), true);
             EditorGUI.indentLevel--;
         }
     }
@@ -331,18 +331,18 @@ namespace CineShot.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
-            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, new GUIContent("匹配帧锚点"), true);
+            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, CineGuiContent.Get("匹配帧锚点"), true);
             if (!property.isExpanded) return;
             EditorGUI.indentLevel++;
             float y = line.yMax + 2f;
             float h = EditorGUIUtility.singleLineHeight;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("valid"), new GUIContent("启用匹配点"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("valid"), CineGuiContent.Get("启用匹配点"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("position"), new GUIContent("位置"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("position"), CineGuiContent.Get("位置"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("rotation"), new GUIContent("旋转"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("rotation"), CineGuiContent.Get("旋转"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("fov"), new GUIContent("视场角"));
+            EditorGUI.PropertyField(new Rect(position.x, y, position.width, h), property.FindPropertyRelative("fov"), CineGuiContent.Get("视场角"));
             EditorGUI.indentLevel--;
         }
     }
@@ -374,9 +374,9 @@ namespace CineShot.Editor
             if (!property.isExpanded)
                 return EditorGUIUtility.singleLineHeight;
             float h = EditorGUIUtility.singleLineHeight + 6f;
-            h += MeasureBlock(property, k_FoldRig, true, RigItems());
-            h += MeasureBlock(property, k_FoldLook, true, LookItems());
-            h += MeasureBlock(property, k_FoldMisc, false, MiscItems());
+            h += MeasureBlock(property, k_FoldRig, true, s_RigItems);
+            h += MeasureBlock(property, k_FoldLook, true, s_LookItems);
+            h += MeasureBlock(property, k_FoldMisc, false, s_MiscItems);
             return h;
         }
 
@@ -386,7 +386,7 @@ namespace CineShot.Editor
             int n = CountBits(property.FindPropertyRelative("mask").intValue);
             var fold = new Rect(line.x, line.y, line.width - 88f, line.height);
             var status = new Rect(line.xMax - 84f, line.y, 84f, line.height);
-            property.isExpanded = EditorGUI.Foldout(fold, property.isExpanded, new GUIContent("片段覆写", CineTips.Overrides), true);
+            property.isExpanded = EditorGUI.Foldout(fold, property.isExpanded, CineGuiContent.Get("片段覆写", CineTips.Overrides), true);
             EditorGUI.LabelField(status, n > 0 ? n + " 项已改" : "全用模板", EditorStyles.miniLabel);
             if (!property.isExpanded)
                 return;
@@ -396,40 +396,31 @@ namespace CineShot.Editor
             float w = position.width;
             var template = FindTemplate(property);
 
-            DrawBlock(ref y, x, w, property, template, k_FoldRig, "运镜", true, RigItems());
-            DrawBlock(ref y, x, w, property, template, k_FoldLook, "画面", true, LookItems());
-            DrawBlock(ref y, x, w, property, template, k_FoldMisc, "其它", false, MiscItems());
+            DrawBlock(ref y, x, w, property, template, k_FoldRig, "运镜", true, s_RigItems);
+            DrawBlock(ref y, x, w, property, template, k_FoldLook, "画面", true, s_LookItems);
+            DrawBlock(ref y, x, w, property, template, k_FoldMisc, "其它", false, s_MiscItems);
         }
 
-        static BlockItem[] RigItems()
+        static readonly BlockItem[] s_RigItems =
         {
-            return new[]
-            {
-                Item(ShotOverrideMask.RigParams, "机位参数", "主机位=手持时，抖动也在这里。", DrawRigBody, SeedRig, BodyH_Rig),
-                Item(ShotOverrideMask.Handheld, "手持层", "叠在其它机位上的额外抖动。", DrawHandheldBody, SeedHandheld, BodyH_Handheld),
-                Item(ShotOverrideMask.Composition, "构图", null, DrawCompositionBody, SeedComposition, BodyH_One),
-                Item(ShotOverrideMask.TargetOffset, "目标偏移", "可同绑一物，用偏移区分头/脚。", DrawTargetBody, SeedTarget, BodyH_Two)
-            };
-        }
+            Item(ShotOverrideMask.RigParams, "机位参数", "主机位=手持时，抖动也在这里。", DrawRigBody, SeedRig, BodyH_Rig),
+            Item(ShotOverrideMask.Handheld, "手持层", "叠在其它机位上的额外抖动。", DrawHandheldBody, SeedHandheld, BodyH_Handheld),
+            Item(ShotOverrideMask.Composition, "构图", null, DrawCompositionBody, SeedComposition, BodyH_One),
+            Item(ShotOverrideMask.TargetOffset, "目标偏移", "可同绑一物，用偏移区分头/脚。", DrawTargetBody, SeedTarget, BodyH_Two)
+        };
 
-        static BlockItem[] LookItems()
+        static readonly BlockItem[] s_LookItems =
         {
-            return new[]
-            {
-                Item(ShotOverrideMask.Optics, "FOV / 裁剪", "视场角与近远裁剪面。", DrawOpticsBody, SeedOptics, BodyH_Optics),
-                Item(ShotOverrideMask.Focus, "焦点 / 景深", null, DrawFocusBody, SeedFocus, BodyH_Focus)
-            };
-        }
+            Item(ShotOverrideMask.Optics, "FOV / 裁剪", "视场角与近远裁剪面。", DrawOpticsBody, SeedOptics, BodyH_Optics),
+            Item(ShotOverrideMask.Focus, "焦点 / 景深", null, DrawFocusBody, SeedFocus, BodyH_Focus)
+        };
 
-        static BlockItem[] MiscItems()
+        static readonly BlockItem[] s_MiscItems =
         {
-            return new[]
-            {
-                Item(ShotOverrideMask.Easing, "缓动", "片段上的混入/淡出优先；这里改模板缺省。", DrawEasingBody, SeedEasing, BodyH_Two),
-                Item(ShotOverrideMask.PriorityTags, "优先级", CineTips.Priority, DrawPriorityBody, SeedPriority, BodyH_One),
-                Item(ShotOverrideMask.MatchPoint, "匹配帧锚点", CineTips.MatchPoint, DrawMatchBody, SeedMatch, BodyH_Match)
-            };
-        }
+            Item(ShotOverrideMask.Easing, "缓动", "片段上的混入/淡出优先；这里改模板缺省。", DrawEasingBody, SeedEasing, BodyH_Two),
+            Item(ShotOverrideMask.PriorityTags, "优先级", CineTips.Priority, DrawPriorityBody, SeedPriority, BodyH_One),
+            Item(ShotOverrideMask.MatchPoint, "匹配帧锚点", CineTips.MatchPoint, DrawMatchBody, SeedMatch, BodyH_Match)
+        };
 
         static BlockItem Item(ShotOverrideMask flag, string title, string tip, SectionBody body, SectionSeed seed, BodyHeight height)
         {
@@ -628,7 +619,7 @@ namespace CineShot.Editor
             Field(ref y, x, w, root, "focusDistance", "焦点距离", CineTips.FocusDistance);
             var fs = root.FindPropertyRelative("focusSettings");
             float fsh = EditorGUI.GetPropertyHeight(fs, true);
-            EditorGUI.PropertyField(new Rect(x, y, w, fsh), fs, new GUIContent("景深外观"), true);
+            EditorGUI.PropertyField(new Rect(x, y, w, fsh), fs, CineGuiContent.Get("景深外观"), true);
             y += fsh + 1f;
         }
 
@@ -676,13 +667,13 @@ namespace CineShot.Editor
                 y += h + 4f;
             }
 
-            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("valid"), new GUIContent("启用匹配点"));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("valid"), CineGuiContent.Get("启用匹配点"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("position"), new GUIContent("位置"));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("position"), CineGuiContent.Get("位置"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("rotation"), new GUIContent("旋转"));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("rotation"), CineGuiContent.Get("旋转"));
             y += h + 1f;
-            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("fov"), new GUIContent("视场角"));
+            EditorGUI.PropertyField(new Rect(x, y, w, h), mp.FindPropertyRelative("fov"), CineGuiContent.Get("视场角"));
             y += h + 1f;
         }
 
@@ -691,7 +682,7 @@ namespace CineShot.Editor
             var p = root.FindPropertyRelative(name);
             if (p == null)
                 return;
-            EditorGUI.PropertyField(new Rect(x, y, w, EditorGUIUtility.singleLineHeight), p, new GUIContent(label, tip));
+            EditorGUI.PropertyField(new Rect(x, y, w, EditorGUIUtility.singleLineHeight), p, CineGuiContent.Get(label, tip));
             y += EditorGUIUtility.singleLineHeight + 1f;
         }
 
@@ -836,14 +827,14 @@ namespace CineShot.Editor
             string title = label.text;
             if (string.IsNullOrEmpty(title) || title.StartsWith("Element"))
                 title = "分镜行";
-            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, new GUIContent(title), true);
+            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded, CineGuiContent.Get(title), true);
             if (!property.isExpanded) return;
             EditorGUI.indentLevel++;
             float y = line.yMax + 2f;
             float h = EditorGUIUtility.singleLineHeight;
             float w = position.width;
             float x = position.x;
-            ShotLibrary.ShotField(new Rect(x, y, w, h), new GUIContent("镜头"), property.FindPropertyRelative("shotGuid"));
+            ShotLibrary.ShotField(new Rect(x, y, w, h), CineGuiContent.Get("镜头"), property.FindPropertyRelative("shotGuid"));
             y += h + 1f;
             Draw(ref y, x, w, h, property, "duration", "时长（秒）");
             Draw(ref y, x, w, h, property, "gap", "间隔（秒）");
@@ -867,7 +858,7 @@ namespace CineShot.Editor
             var rect = new Rect(x, y, w, h);
             if (!string.IsNullOrEmpty(tip))
                 rect = CineHelp.Trim(rect, tip);
-            EditorGUI.PropertyField(rect, p, new GUIContent(label));
+            EditorGUI.PropertyField(rect, p, CineGuiContent.Get(label));
             y += h + 1f;
         }
     }

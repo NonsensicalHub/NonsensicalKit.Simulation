@@ -76,7 +76,12 @@ namespace CineShot.Core
         {
             if (mode != ShotBlendMode.Blend || !hasPrevious)
                 return current;
-            float u = Factor(Window(overlapSeconds, blendDuration), secondsIntoClip, curve);
+            return Apply(in previous, in current, Factor(Window(overlapSeconds, blendDuration), secondsIntoClip, curve));
+        }
+
+        /// <summary>调用方已算好混合系数 u 时走这条，不重复求 <see cref="Factor"/>。</summary>
+        public static CameraPose Apply(in CameraPose previous, in CameraPose current, float u)
+        {
             if (u <= 0f)
                 return previous;
             if (u >= 1f)

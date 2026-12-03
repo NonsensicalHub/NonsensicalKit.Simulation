@@ -50,7 +50,12 @@ namespace CineShot.Editor
         public const string ShotAsset = "库级模板。场景目标在 Timeline 片段上绑，不在这里绑。";
         public const string Track = "绑定场景 CineShotRig。镜头混合在 Mixer 内完成。";
         public const string Easing = "混合快慢曲线。运行时查 65 点表，改类型或曲线后自动重建。";
-        public const string Spline = "弧长 Catmull-Rom。样条机位或摇镜注视走这条。";
+        public const string Spline =
+            "弧长参数化三次贝塞尔。有 Unity Splines 时用官方工具编辑并烘焙回本资产；没有则用内置手柄。样条机位或摇镜注视走这条。";
+        public const string SplineSmooth = "开启=每段三次贝塞尔（入/出柄可独立）。关闭=点间直线。";
+        public const string SplineClosed = "首尾相连成环。";
+        public const string SplineTension = "0~1，越大拐弯越硬。仅控制柄为自动时生效。";
+        public const string GizmoLabelColor = "Scene 预览里镜头/注视/跟随等标签文字颜色。只影响编辑器，不进播放。";
         public const string Sequence = "分镜行序列；用分镜表幂等铺到 CineShotTrack。";
         public const string Storyboard = "按 shotGuid#行号匹配铺轨，不会整轨清空。";
         public const string PanSpeed = "时间→路程。空=平滑步进。";
@@ -89,12 +94,20 @@ namespace CineShot.Editor
             return rect;
         }
 
+        static readonly Dictionary<string, GUIContent> s_HelpIcons = new Dictionary<string, GUIContent>();
+
         public static void Draw(Rect rect, string tip)
         {
-            var source = EditorGUIUtility.IconContent("_Help");
-            var content = new GUIContent(source != null ? source.image : null, tip);
-            if (content.image == null)
-                content.text = "?";
+            // 问号图标按 tip 缓存，避免检查器每帧分配 GUIContent
+            GUIContent content;
+            if (!s_HelpIcons.TryGetValue(tip, out content))
+            {
+                var source = EditorGUIUtility.IconContent("_Help");
+                content = new GUIContent(source != null ? source.image : null, tip);
+                if (content.image == null)
+                    content.text = "?";
+                s_HelpIcons[tip] = content;
+            }
             GUI.Label(rect, content);
         }
 
@@ -113,7 +126,7 @@ namespace CineShot.Editor
         public static DofMode DofPopup(string label, DofMode current)
         {
             int idx = IndexOf(current);
-            int next = EditorGUILayout.Popup(new GUIContent(label, CineTips.DofMode), idx, k_DofNames);
+            int next = EditorGUILayout.Popup(CineGuiContent.Get(label, CineTips.DofMode), idx, k_DofNames);
             return k_DofModes[Mathf.Clamp(next, 0, k_DofModes.Length - 1)];
         }
 
@@ -144,9 +157,10 @@ namespace CineShot.Editor
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            CineHelp.Prop(CineTips.Rig, serializedObject.FindProperty("m_OutputVcam"), new GUIContent("输出虚拟相机", CineTips.OutputVcam));
-            CineHelp.Prop(CineTips.GameVcam, serializedObject.FindProperty("m_GameVcam"), new GUIContent("游戏虚拟相机（可选）", CineTips.GameVcam));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_MinTargetDistance"), new GUIContent("与目标最小距离", CineTips.MinDist));
+            CineHelp.Prop(CineTips.Rig, serializedObject.FindProperty("m_OutputVcam"), CineGuiContent.Get("输出虚拟相机", CineTips.OutputVcam));
+            CineHelp.Prop(CineTips.GameVcam, serializedObject.FindProperty("m_GameVcam"), CineGuiContent.Get("游戏虚拟相机（可选）", CineTips.GameVcam));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_MinTargetDistance"), CineGuiContent.Get("与目标最小距离", CineTips.MinDist));
+            DrawGizmoColorsSection(serializedObject);
             serializedObject.ApplyModifiedProperties();
 
             var rig = (CineShotRig)target;
@@ -170,6 +184,45 @@ namespace CineShot.Editor
             if (rig.Output == null)
                 return "无";
             return rig.Output.GetType().Name;
+        }
+
+        const string k_ColorsFoldKey = "CineShot.Rig.Fold.Colors";
+        const string k_ColorLinesFoldKey = "CineShot.Rig.Fold.ColorLines";
+
+        static void DrawGizmoColorsSection(SerializedObject so)
+        {
+            EditorGUILayout.Space();
+            bool open = EditorGUILayout.Foldout(SessionState.GetBool(k_ColorsFoldKey, false), "Scene 预览颜色", true);
+            SessionState.SetBool(k_ColorsFoldKey, open);
+            if (!open)
+                return;
+            var colors = so.FindProperty("m_GizmoColors");
+            if (colors == null)
+                return;
+            EditorGUI.indentLevel++;
+            CineHelp.Prop(CineTips.GizmoLabelColor, colors.FindPropertyRelative("label"), CineGuiContent.Get("提示文本"));
+            bool lines = EditorGUILayout.Foldout(SessionState.GetBool(k_ColorLinesFoldKey, false), "线条颜色", true);
+            SessionState.SetBool(k_ColorLinesFoldKey, lines);
+            if (lines)
+            {
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("frustum"), CineGuiContent.Get("镜头锥体"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("matchPoint"), CineGuiContent.Get("匹配帧锥体"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("lookAt"), CineGuiContent.Get("注视标记/虚线"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("lookAtPath"), CineGuiContent.Get("注视路径/手柄"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("follow"), CineGuiContent.Get("跟随锚点"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("rigGuide"), CineGuiContent.Get("机位引导线"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("rigPath"), CineGuiContent.Get("机位轨迹"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("splinePath"), CineGuiContent.Get("样条路径"));
+                EditorGUILayout.PropertyField(colors.FindPropertyRelative("handheld"), CineGuiContent.Get("手持振幅"));
+            }
+            if (GUILayout.Button("恢复默认颜色"))
+            {
+                Undo.RecordObject(so.targetObject, "恢复默认颜色");
+                ((CineShotRig)so.targetObject).ResetGizmoColors();
+                so.Update();
+                SceneView.RepaintAll();
+            }
+            EditorGUI.indentLevel--;
         }
 
         static void DrawAdapterHint(CineShotRig rig)
@@ -217,9 +270,9 @@ namespace CineShot.Editor
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            CineHelp.Prop(CineTips.Player, serializedObject.FindProperty("m_Director"), new GUIContent("Timeline 导演"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Rig"), new GUIContent("运镜绑定"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DefaultInterruptBlend"), new GUIContent("默认打断混合时长（秒）"));
+            CineHelp.Prop(CineTips.Player, serializedObject.FindProperty("m_Director"), CineGuiContent.Get("Timeline 导演"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Rig"), CineGuiContent.Get("运镜绑定"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DefaultInterruptBlend"), CineGuiContent.Get("默认打断混合时长（秒）"));
             serializedObject.ApplyModifiedProperties();
 
             var player = (CineShotPlayer)target;
@@ -262,39 +315,39 @@ namespace CineShot.Editor
             if (GUILayout.Button("打开镜头配置"))
                 CineShotClipConfigWindow.Open();
             DrawShotPopup(serializedObject.FindProperty("shot"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("overrides"), new GUIContent("片段覆写", CineTips.Overrides), true);
-            CineHelp.Prop(CineTips.LookFollow, serializedObject.FindProperty("lookAt"), new GUIContent("注视目标"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("follow"), new GUIContent("跟随目标"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("overrides"), CineGuiContent.Get("片段覆写", CineTips.Overrides), true);
+            CineHelp.Prop(CineTips.LookFollow, serializedObject.FindProperty("lookAt"), CineGuiContent.Get("注视目标"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("follow"), CineGuiContent.Get("跟随目标"));
             var blendMode = serializedObject.FindProperty("blendMode");
-            CineHelp.Prop(CineTips.Blend, blendMode, new GUIContent("转场模式"));
+            CineHelp.Prop(CineTips.Blend, blendMode, CineGuiContent.Get("转场模式"));
             bool isBlend = blendMode.enumValueIndex == (int)ShotBlendMode.Blend;
             bool isMatch = blendMode.enumValueIndex == (int)ShotBlendMode.MatchFrame;
             if (isBlend || isMatch)
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("blendDuration"), new GUIContent("混合时间（秒）", CineTips.BlendDuration));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("blendDuration"), CineGuiContent.Get("混合时间（秒）", CineTips.BlendDuration));
             if (isMatch)
             {
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("matchHoldDuration"),
-                    new GUIContent("匹配贴住时长（秒）", CineTips.MatchHold));
+                    CineGuiContent.Get("匹配贴住时长（秒）", CineTips.MatchHold));
                 DrawMatchHoldWarning();
             }
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("easeIn"), new GUIContent("混入曲线", CineTips.EaseIn));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("easeOut"), new GUIContent("淡出曲线", CineTips.EaseOut));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("easeIn"), CineGuiContent.Get("混入曲线", CineTips.EaseIn));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("easeOut"), CineGuiContent.Get("淡出曲线", CineTips.EaseOut));
             var shot = serializedObject.FindProperty("shot").objectReferenceValue as ShotAsset;
             bool pan = shot != null && shot.rigKind == RigKind.Pan;
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("spline"), new GUIContent(pan ? "注视曲线" : "样条资产", CineTips.Spline));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("spline"), CineGuiContent.Get(pan ? "注视曲线" : "样条资产", CineTips.Spline));
             if (pan)
             {
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("cameraSpline"), new GUIContent("机位曲线", CineTips.CameraSpline));
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("panSpeed"), new GUIContent("摇镜速度", CineTips.PanSpeed));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("cameraSpline"), CineGuiContent.Get("机位曲线", CineTips.CameraSpline));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("panSpeed"), CineGuiContent.Get("摇镜速度", CineTips.PanSpeed));
             }
             s_LayFoldout = EditorGUILayout.Foldout(s_LayFoldout, "分镜铺轨", true);
             if (s_LayFoldout)
             {
-                CineHelp.Prop(CineTips.MatchKey, serializedObject.FindProperty("matchKey"), new GUIContent("铺轨匹配键"));
+                CineHelp.Prop(CineTips.MatchKey, serializedObject.FindProperty("matchKey"), CineGuiContent.Get("铺轨匹配键"));
                 using (new EditorGUI.DisabledScope(true))
                 {
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("sourceHash"), new GUIContent("源哈希"));
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty("lastAppliedDuration"), new GUIContent("上次铺轨时长"));
+                    EditorGUILayout.PropertyField(serializedObject.FindProperty("sourceHash"), CineGuiContent.Get("源哈希"));
+                    EditorGUILayout.PropertyField(serializedObject.FindProperty("lastAppliedDuration"), CineGuiContent.Get("上次铺轨时长"));
                 }
             }
             serializedObject.ApplyModifiedProperties();
@@ -319,44 +372,52 @@ namespace CineShot.Editor
             EditorGUILayout.HelpBox(tip, MessageType.Warning);
         }
 
+        static readonly List<ShotAsset> s_PopupAssets = new List<ShotAsset>();
+        static readonly List<string> s_PopupLabels = new List<string>();
+        static string[] s_PopupLabelArr = new string[0];
+
         static void DrawShotPopup(SerializedProperty shotProp)
         {
             var current = shotProp.objectReferenceValue as ShotAsset;
             IReadOnlyList<ShotAsset> library = ShotLibrary.All;
-            var assets = new List<ShotAsset>(library.Count + 2);
-            var labels = new List<string>(library.Count + 2);
-            assets.Add(null);
-            labels.Add("（无）");
+            s_PopupAssets.Clear();
+            s_PopupLabels.Clear();
+            s_PopupAssets.Add(null);
+            s_PopupLabels.Add("（无）");
             int selected = 0;
             for (int i = 0; i < library.Count; i++)
             {
                 var asset = library[i];
                 if (asset == null)
                     continue;
-                assets.Add(asset);
-                labels.Add(string.IsNullOrEmpty(asset.displayName) ? asset.name : asset.displayName);
+                s_PopupAssets.Add(asset);
+                s_PopupLabels.Add(string.IsNullOrEmpty(asset.displayName) ? asset.name : asset.displayName);
                 if (asset == current)
-                    selected = assets.Count - 1;
+                    selected = s_PopupAssets.Count - 1;
             }
             if (current != null && selected == 0)
             {
-                assets.Add(current);
-                labels.Add(string.IsNullOrEmpty(current.displayName) ? current.name : current.displayName);
-                selected = assets.Count - 1;
+                s_PopupAssets.Add(current);
+                s_PopupLabels.Add(string.IsNullOrEmpty(current.displayName) ? current.name : current.displayName);
+                selected = s_PopupAssets.Count - 1;
             }
-            int next = EditorGUILayout.Popup(new GUIContent("镜头资产"), selected, labels.ToArray());
+            // Popup 要 string[]；长度不变就复用数组，只在镜头库增减时重分配
+            if (s_PopupLabelArr.Length != s_PopupLabels.Count)
+                s_PopupLabelArr = new string[s_PopupLabels.Count];
+            s_PopupLabels.CopyTo(s_PopupLabelArr);
+            int next = EditorGUILayout.Popup(CineGuiContent.Get("镜头资产"), selected, s_PopupLabelArr);
             if (next != selected)
-                shotProp.objectReferenceValue = next <= 0 ? null : assets[next];
+                shotProp.objectReferenceValue = next <= 0 ? null : s_PopupAssets[next];
             var row = GUILayoutUtility.GetLastRect();
             var evt = Event.current;
             if (evt.type == EventType.ContextClick && row.Contains(evt.mousePosition))
             {
-                var asset = selected > 0 ? assets[selected] : null;
+                var asset = selected > 0 ? s_PopupAssets[selected] : null;
                 var menu = new GenericMenu();
                 if (asset != null)
-                    menu.AddItem(new GUIContent("选中镜头资产"), false, () => SelectShotAsset(asset));
+                    menu.AddItem(CineGuiContent.Get("选中镜头资产"), false, () => SelectShotAsset(asset));
                 else
-                    menu.AddDisabledItem(new GUIContent("选中镜头资产"));
+                    menu.AddDisabledItem(CineGuiContent.Get("选中镜头资产"));
                 menu.ShowAsContext();
                 evt.Use();
             }

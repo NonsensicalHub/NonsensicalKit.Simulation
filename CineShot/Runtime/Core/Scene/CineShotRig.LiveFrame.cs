@@ -204,9 +204,12 @@ namespace CineShot.Core
             CameraPose from = previous >= 0 ? m_Solved[previous].Pose : m_LatchPose;
             EasingAsset curve = ShotBlend.BlendCurve(active.Clip, previous >= 0 ? m_Solved[previous].Clip : null);
             float u = 1f;
+            CameraPose blended = active.Pose;
             if (active.Clip.blendMode == ShotBlendMode.Blend && hasFrom)
+            {
                 u = ShotBlend.Factor(ShotBlend.Window(overlap, active.Clip.blendDuration), active.Local, curve);
-            CameraPose blended = ShotBlend.Apply(active.Clip.blendMode, active.Clip.blendDuration, overlap, active.Local, hasFrom, in from, in active.Pose, curve);
+                blended = ShotBlend.Apply(in from, in active.Pose, u);
+            }
             MatchPoint matchPoint = active.Clip.overrides.ResolveMatchPoint(active.Shot);
             blended = ShotBlend.ApplyMatch(
                 active.Clip.blendMode,

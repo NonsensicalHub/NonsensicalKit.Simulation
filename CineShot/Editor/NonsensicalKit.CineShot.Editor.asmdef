@@ -6,7 +6,10 @@
         "NonsensicalKit.CineShot.Compat",
         "NonsensicalKit.CineShot.Output",
         "Unity.Timeline",
-        "Unity.Timeline.Editor"
+        "Unity.Timeline.Editor",
+        "Unity.Splines",
+        "Unity.Splines.Editor",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"
@@ -32,6 +35,11 @@
             "name": "com.unity.render-pipelines.universal",
             "expression": "12.0.0",
             "define": "CINE_URP_PRESENT"
+        },
+        {
+            "name": "com.unity.splines",
+            "expression": "2.0.0",
+            "define": "CINE_SPLINES"
         }
     ],
     "noEngineReferences": false

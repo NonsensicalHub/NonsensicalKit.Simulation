@@ -6,6 +6,8 @@ namespace CineShot.Core
     public class ShotAsset : ScriptableObject
     {
         [SerializeField, HideInInspector] string m_Id;
+        int m_Seed;
+        bool m_HasSeed;
         public string displayName;
         public RigKind rigKind = RigKind.Static;
         public RigParams rigParams;
@@ -32,15 +34,21 @@ namespace CineShot.Core
         {
             get
             {
+                // m_Id 非空后不变；空着不缓存，等 EnsureId 再算。
                 if (string.IsNullOrEmpty(m_Id))
                     return GetInstanceID();
-                unchecked
+                if (!m_HasSeed)
                 {
-                    int h = 17;
-                    for (int i = 0; i < m_Id.Length; i++)
-                        h = h * 31 + m_Id[i];
-                    return h;
+                    unchecked
+                    {
+                        int h = 17;
+                        for (int i = 0; i < m_Id.Length; i++)
+                            h = h * 31 + m_Id[i];
+                        m_Seed = h;
+                    }
+                    m_HasSeed = true;
                 }
+                return m_Seed;
             }
         }
 

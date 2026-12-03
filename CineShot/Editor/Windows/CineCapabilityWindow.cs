@@ -28,6 +28,11 @@ namespace CineShot.Editor
             DrawRow("Cinemachine", c.CinemachinePresent ? (c.CinemachineV3 ? "CM3" : "CM2") : "缺失", "运镜写入哪种虚拟相机", "缺失时运镜不输出");
             DrawRow("URP 景深", c.UrpVolumeDof ? "可写" : "空实现", "能否用 Volume 写 DepthOfField", "不可写时焦点只算不显示");
             DrawRow("渲染管线", PipelineName(), "当前 Graphics 设置里的管线", "非 URP 时没有景深");
+#if CINE_SPLINES
+            DrawRow("Unity Splines", "已安装", "样条用官方曲线和手柄，烘焙进 CineSpline", "");
+#else
+            DrawRow("Unity Splines", "未安装", "样条走内置手柄和 Catmull 自动柄", "装 com.unity.splines ≥ 2.0 后自动切换");
+#endif
             EditorGUILayout.Space();
             if (GUILayout.Button("复制诊断信息"))
                 EditorGUIUtility.systemCopyBuffer = BuildReport(in c);
@@ -56,6 +61,11 @@ namespace CineShot.Editor
             sb.AppendLine("- Cinemachine: " + c.Version + (c.CinemachineV3 ? " (CM3)" : " (CM2)"));
             sb.AppendLine("- 管线: " + PipelineName());
             sb.AppendLine("- URP 景深: " + c.UrpVolumeDof);
+#if CINE_SPLINES
+            sb.AppendLine("- Unity Splines: 已安装");
+#else
+            sb.AppendLine("- Unity Splines: 未安装");
+#endif
             return sb.ToString();
         }
     }
