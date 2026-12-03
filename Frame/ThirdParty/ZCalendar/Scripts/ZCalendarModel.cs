@@ -149,6 +149,12 @@ namespace ZTools
             int index = zCalendarController.CrtDayIndex;
             if (!zCalendarController.IsInit || index >= dayItemList.Count)
             {
+                if (dayItem == null)
+                {
+                    Debug.LogError("ZCalendarModel.dayItem 为空，无法生成日期格子", this);
+                    return null;
+                }
+
                 _crtItem = Instantiate(dayItem, dayContent);
                 dayItemList.Add(_crtItem);
             }
