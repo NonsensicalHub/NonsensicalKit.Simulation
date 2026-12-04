@@ -9,11 +9,22 @@ namespace NonsensicalKit.ScriptAnimation
     /// 通常接在 <see cref="StackerClip"/> 到位之后。
     /// </summary>
     [System.Serializable]
-    public class StackerForkClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable
+    public class StackerForkClip : PlayableAsset, ITimelineClipAsset, IDurationResolvable, ICargoSwapSource
     {
         public StackerForkClipData Data = new StackerForkClipData();
 
         public ClipCaps clipCaps => ClipCaps.ClipIn | ClipCaps.SpeedMultiplier;
+
+        private void OnEnable()
+        {
+            // 旧 Clip 资产是在停顿帧字段加入前保存的，反序列化得到 0。
+            // 迁移一次到 5 帧，之后用户主动设 0 仍然有效。
+            if (Data == null || Data.HoldMigrated)
+                return;
+            if (Data.CargoSwapHoldFrames <= 0)
+                Data.CargoSwapHoldFrames = 5;
+            Data.HoldMigrated = true;
+        }
 
         public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
         {
@@ -30,7 +41,16 @@ namespace NonsensicalKit.ScriptAnimation
             if (anim == null || Data == null)
                 return -1f;
 
-            return StackerForkSampler.EstimateDuration(anim, Data);
+            return StackerForkSampler.EstimateDuration(
+                anim, Data, TeleportSampler.ResolveFrameRate(context.TimelineClip));
+        }
+
+        public bool TryGetCargoSwapWindow(in DurationResolveContext context, out CargoSwapWindow window)
+        {
+            window = default;
+            var anim = context.TrackBinding as StackerAnim;
+            return anim != null && Data != null && StackerForkSampler.TryGetCargoSwapWindow(
+                anim, Data, TeleportSampler.ResolveFrameRate(context.TimelineClip), out window);
         }
     }
 }

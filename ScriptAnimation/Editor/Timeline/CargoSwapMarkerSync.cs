@@ -91,17 +91,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             TimelineClip clip,
             out double localStart,
             out double localEnd,
-            out double snappedAbsoluteStart)
+            out double snappedSwapTime)
         {
             localStart = 0d;
             localEnd = 0d;
-            snappedAbsoluteStart = 0d;
+            snappedSwapTime = 0d;
             if (!TryGetWindow(clip, out CargoSwapWindow window))
                 return false;
-            if (!window.TryGetLocalRange(clip.duration, out localStart, out localEnd))
+            if (!window.TryGetLocalRange(clip, out localStart, out localEnd))
                 return false;
 
-            snappedAbsoluteStart = MarkerTime(clip, localStart, localEnd);
+            snappedSwapTime = MarkerTime(clip, localStart, localEnd);
             return true;
         }
 
@@ -136,10 +136,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 Rect.MinMaxRect(x0, pos.yMin, Mathf.Max(x1, x0 + 1f), pos.yMax),
                 new Color(1f, 0.92f, 0.35f, 0.45f));
 
-            double mid = (localStart + localEnd) * 0.5;
-            if (mid >= region.startTime && mid <= region.endTime)
+            double localMid = localStart + (localEnd - localStart) * 0.5d;
+            if (localMid >= region.startTime && localMid <= region.endTime)
             {
-                float xm = pos.xMin + (float)((mid - region.startTime) / span * pos.width);
+                float xm = pos.xMin + (float)((localMid - region.startTime) / span * pos.width);
                 EditorGUI.DrawRect(
                     new Rect(xm, pos.yMin, 2f, pos.height),
                     new Color(1f, 0.72f, 0.05f, 0.95f));
@@ -170,7 +170,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     };
                     if (!source.TryGetCargoSwapWindow(context, out CargoSwapWindow window))
                         continue;
-                    if (!window.TryGetLocalRange(clip.duration, out double localStart, out double localEnd))
+                    if (!window.TryGetLocalRange(clip, out double localStart, out double localEnd))
                         continue;
 
                     desired.Add(new DesiredMarker
@@ -300,9 +300,11 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             return null;
         }
 
+        /// <summary>落在停顿区间中点：停顿是切货窗口，中点才代表实际切换时刻。</summary>
         static double MarkerTime(TimelineClip clip, double localStart, double localEnd)
         {
-            return SnapToFrame(clip.start + (localStart + localEnd) * 0.5, clip.GetParentTrack()?.timelineAsset);
+            double localMid = localStart + (localEnd - localStart) * 0.5d;
+            return SnapToFrame(clip.start + localMid, clip.GetParentTrack()?.timelineAsset);
         }
 
         public static double SnapToFrame(double time, TimelineAsset asset)

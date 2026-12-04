@@ -294,6 +294,31 @@ namespace NonsensicalKit.ScriptAnimation.Tests
         }
 
         [Test]
+        public void CargoSwapWindow_MapsThroughSpeedAndClipIn()
+        {
+            var window = new CargoSwapWindow
+            {
+                LocalStart = 1f,
+                Duration = 0.5f,
+                ContentDuration = 4f
+            };
+
+            Assert.IsTrue(window.TryGetLocalRange(4d, 1d, 0d, out double start, out double end));
+            Assert.AreEqual(1d, start, 1e-6d);
+            Assert.AreEqual(1.5d, end, 1e-6d);
+
+            // 2 倍速：内容 1s 处在时间轴 0.5s
+            Assert.IsTrue(window.TryGetLocalRange(4d, 2d, 0d, out start, out end));
+            Assert.AreEqual(0.5d, start, 1e-6d);
+            Assert.AreEqual(0.75d, end, 1e-6d);
+
+            // Clip In 1s：时间轴位置整体前移 1s
+            Assert.IsTrue(window.TryGetLocalRange(4d, 1d, 1d, out start, out end));
+            Assert.AreEqual(0d, start, 1e-6d);
+            Assert.AreEqual(0.5d, end, 1e-6d);
+        }
+
+        [Test]
         public void LatentAgv_CargoWindowSitsOnTheHold()
         {
             LatentAgvAnim anim = CreateActor<LatentAgvAnim>("Latent");
@@ -333,6 +358,197 @@ namespace NonsensicalKit.ScriptAnimation.Tests
             float putAction = DurationUtility.TimeForDistance(0.5f, 0.8f);
             Assert.AreEqual(putPre + putAction + move, putDown.LocalStart, 1e-3f);
             Assert.AreEqual(hold, putDown.Duration, 1e-4f);
+        }
+
+        [Test]
+        public void StackerFork_CargoWindowSitsOnTheHold()
+        {
+            StackerAnim anim = CreateActor<StackerAnim>("StackerFork");
+            Transform primary = CreateFork("PrimaryFork", anim.transform);
+            Transform secondary = CreateFork("SecondaryFork", primary);
+            SetPrivateField(anim, "m_primaryFork", primary);
+            SetPrivateField(anim, "m_secondaryFork", secondary);
+            // 升降轴默认与行走轴相同（本物体）。货位高度基准 = 当前升降轴 Y = 0。
+
+            var data = new StackerForkClipData
+            {
+                Mode = ForkliftMode.PickUp,
+                LiftOffset = 0.3f,           // 升降轴抬升量（单一，只抬一次）
+                ForkTravelOffset = 0f,
+                ForkPlaceOffset = 0.8f,
+                ForkSpeed = 0.8f,
+                SecondaryForkTravelOffset = 0f,
+                SecondaryForkPlaceOffset = 0.4f,
+                SecondaryForkSpeed = 0.4f,
+                CargoSwapHoldFrames = 5
+            };
+
+            // 取货五段：伸叉(0→0.8) → 停顿 → 抬升(0→0.3) → 收叉(0.8→0) → 降下(0.3→0)
+            // 一级伸叉：|0.8-0|/0.8=1s；二级伸叉：|0.4-0|/0.4=1s → S1(伸叉)=1s
+            // 升降：|0.3|/LiftSpeed(1.2)=0.25s → S3(抬升)=S5(降下)=0.25s
+            // 收叉：一级1s、二级1s → S4(收叉)=1s
+            float hold = DurationUtility.TimeForFrames(5, 60f);
+            Assert.IsTrue(StackerForkSampler.TryGetCargoSwapWindow(
+                anim, data, 60f, out CargoSwapWindow pickUp));
+            Assert.AreEqual(1f, pickUp.LocalStart, 1e-3f);          // S1 伸叉
+            Assert.AreEqual(hold, pickUp.Duration, 1e-4f);           // S2 停顿
+            Assert.AreEqual(1f + hold + 0.25f + 1f + 0.25f, pickUp.ContentDuration, 1e-3f);
+            Assert.AreEqual(
+                pickUp.ContentDuration, StackerForkSampler.EstimateDuration(anim, data, 60f), 1e-3f);
+
+            // 停顿中点：货叉停在插入/放货位，升降轴仍在货位高度(0)
+            SampleAtLocalTime(anim, data, 1f + hold * 0.5f, pickUp.ContentDuration);
+            Assert.AreEqual(0.8f, primary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0.4f, secondary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0f, anim.transform.position.y, 1e-3f);  // 尚未抬升
+
+            // 取货抬升段中点（S3 中段）：货叉仍在插入位，升降轴抬升途中
+            SampleAtLocalTime(anim, data, 1f + hold + 0.25f * 0.5f, pickUp.ContentDuration);
+            Assert.AreEqual(0.8f, primary.localPosition.z, 1e-3f);   // 货叉仍插入
+            Assert.AreEqual(0.15f, anim.transform.position.y, 1e-3f); // (0 + 0.3)/2
+
+            // 取货收叉段中点（S4 中段）：货叉收到一半，升降轴保持抬起高度(0.3)
+            SampleAtLocalTime(anim, data, 1f + hold + 0.25f + 1f * 0.5f, pickUp.ContentDuration);
+            Assert.AreEqual(0.4f, primary.localPosition.z, 1e-3f);   // (0.8 + 0)/2
+            Assert.AreEqual(0.3f, anim.transform.position.y, 1e-3f); // 保持抬起高度
+
+            // 取货末尾：货叉回行驶位，升降轴降回货位高度(0)
+            SampleAtLocalTime(anim, data, pickUp.ContentDuration, pickUp.ContentDuration);
+            Assert.AreEqual(0f, primary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0f, secondary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0f, anim.transform.position.y, 1e-3f);   // 降回货位高度
+
+            // 放货五段：抬起(0→0.3) → 伸叉(0→0.8) → 降下(0.3→0) → 停顿 → 收叉(0.8→0)
+            data.Mode = ForkliftMode.PutDown;
+            Assert.IsTrue(StackerForkSampler.TryGetCargoSwapWindow(
+                anim, data, 60f, out CargoSwapWindow putDown));
+            Assert.AreEqual(0.25f + 1f + 0.25f, putDown.LocalStart, 1e-3f); // S1(抬起)+S2(伸叉)+S3(降下)
+            Assert.AreEqual(hold, putDown.Duration, 1e-4f);                  // S4 停顿
+            Assert.AreEqual(pickUp.ContentDuration, putDown.ContentDuration, 1e-3f);
+
+            // 放货停顿中点：升降轴已降回货位高度(0)，货叉仍在插入位（尚未收叉）
+            SampleAtLocalTime(anim, data, 1.5f + hold * 0.5f, putDown.ContentDuration);
+            Assert.AreEqual(0.8f, primary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0.4f, secondary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0f, anim.transform.position.y, 1e-3f);   // 已落到货位高度
+
+            // 放货抬起段中点（S1 中段）：货叉仍在行驶位(0)，升降轴抬升途中
+            SampleAtLocalTime(anim, data, 0.25f * 0.5f, putDown.ContentDuration);
+            Assert.AreEqual(0f, primary.localPosition.z, 1e-3f);      // 货叉未伸出
+            Assert.AreEqual(0.15f, anim.transform.position.y, 1e-3f); // 抬升途中 (0+0.3)/2
+
+            // 放货伸叉段中点（S2 中段）：升降轴已到抬起高度(0.3)，货叉伸到一半
+            SampleAtLocalTime(anim, data, 0.25f + 1f * 0.5f, putDown.ContentDuration);
+            Assert.AreEqual(0.4f, primary.localPosition.z, 1e-3f);   // (0 + 0.8)/2
+            Assert.AreEqual(0.2f, secondary.localPosition.z, 1e-3f); // (0 + 0.4)/2
+            Assert.AreEqual(0.3f, anim.transform.position.y, 1e-3f); // 已抬起到位
+
+            // 放货降下段中点（S3 中段）：货叉仍在插入位，升降轴降到一半
+            SampleAtLocalTime(anim, data, 0.25f + 1f + 0.25f * 0.5f, putDown.ContentDuration);
+            Assert.AreEqual(0.8f, primary.localPosition.z, 1e-3f);   // 货叉仍插入
+            Assert.AreEqual(0.15f, anim.transform.position.y, 1e-3f); // (0.3 + 0)/2
+
+            // 放货收叉段中点（S5 中段）：货物已放下，货叉收到一半，升降保持货位高度
+            SampleAtLocalTime(anim, data, 1.5f + hold + 1f * 0.5f, putDown.ContentDuration);
+            Assert.AreEqual(0.4f, primary.localPosition.z, 1e-3f);   // (0.8 + 0)/2
+            Assert.AreEqual(0f, anim.transform.position.y, 1e-3f);
+
+            // 放货末尾：货叉收回，升降轴仍在货位高度(0)
+            SampleAtLocalTime(anim, data, putDown.ContentDuration, putDown.ContentDuration);
+            Assert.AreEqual(0f, primary.localPosition.z, 1e-3f);
+            Assert.AreEqual(0f, anim.transform.position.y, 1e-3f);
+
+            data.CargoSwapHoldFrames = 0;
+            Assert.IsFalse(StackerForkSampler.TryGetCargoSwapWindow(anim, data, 60f, out _));
+        }
+
+        /// <summary>
+        /// 按 Clip 本地秒数采样。货位高度基准显式传 0（等价 Clip 开场锁存值），
+        /// 与 Mixer 用 <see cref="StackerForkBehaviour.EnsureSlotHeight"/> 一致，采样顺序不再互相污染。
+        /// </summary>
+        static void SampleAtLocalTime(
+            StackerAnim anim, StackerForkClipData data, float localTime, float contentDuration)
+        {
+            StackerForkSampler.Sample(anim, data, localTime / contentDuration, 0f, 60f);
+        }
+
+        [Test]
+        public void StackerFork_LockedSlotHeightKeepsLiftStable()
+        {
+            StackerAnim anim = CreateActor<StackerAnim>("StackerForkLock");
+            Transform primary = CreateFork("PrimaryFork", anim.transform);
+            SetPrivateField(anim, "m_primaryFork", primary);
+
+            var data = new StackerForkClipData
+            {
+                Mode = ForkliftMode.PickUp,
+                LiftOffset = 0.3f,
+                ForkTravelOffset = 0f,
+                ForkPlaceOffset = 0.8f,
+                ForkSpeed = 0.8f,
+                CargoSwapHoldFrames = 5
+            };
+
+            float duration = StackerForkSampler.EstimateDuration(anim, data, 60f);
+            float hold = DurationUtility.TimeForFrames(5, 60f);
+            float liftMidTime = 1f + hold + 0.125f; // S3 抬升段中点
+
+            // 锁存基准：同一时刻连续采样多次，升降高度必须一致（旧实现每帧把当前高度当基准，会越叠越高）
+            StackerForkSampler.Sample(anim, data, liftMidTime / duration, 0f, 60f);
+            float first = anim.transform.position.y;
+            StackerForkSampler.Sample(anim, data, liftMidTime / duration, 0f, 60f);
+            StackerForkSampler.Sample(anim, data, liftMidTime / duration, 0f, 60f);
+            Assert.AreEqual(0.15f, first, 1e-3f);
+            Assert.AreEqual(first, anim.transform.position.y, 1e-4f);
+
+            // 缓存在 Behaviour 上：锁存后即使升降轴被别处挪动，本 Clip 仍用开场值
+            var behaviour = new StackerForkBehaviour();
+            anim.transform.position = new Vector3(0f, 0f, 0f);
+            float cached = behaviour.EnsureSlotHeight(anim);
+            anim.transform.position = new Vector3(0f, 5f, 0f);
+            Assert.AreEqual(cached, behaviour.EnsureSlotHeight(anim), 1e-4f);
+        }
+
+        [Test]
+        public void StackerFork_DegenerateOffsetsKeepVisibleDuration()
+        {
+            StackerAnim anim = CreateActor<StackerAnim>("StackerForkDegenerate");
+            Transform primary = CreateFork("PrimaryFork", anim.transform);
+            SetPrivateField(anim, "m_primaryFork", primary);
+
+            var data = new StackerForkClipData
+            {
+                LiftOffset = 0f,
+                ForkTravelOffset = 0f,
+                ForkPlaceOffset = 0f,
+                CargoSwapHoldFrames = 0
+            };
+
+            Assert.IsTrue(StackerForkSampler.IsDegenerate(anim, data));
+            Assert.AreEqual(
+                DurationUtility.DegeneratePathHoldDuration,
+                StackerForkSampler.EstimateDuration(anim, data, 60f),
+                1e-3f);
+
+            data.ForkPlaceOffset = 0.8f;
+            Assert.IsFalse(StackerForkSampler.IsDegenerate(anim, data));
+            Assert.Greater(
+                StackerForkSampler.EstimateDuration(anim, data, 60f),
+                DurationUtility.DegeneratePathHoldDuration);
+        }
+
+        [Test]
+        public void StackerFork_LegacyClipDataGetsDefaultHold()
+        {
+            var data = new StackerForkClipData
+            {
+                CargoSwapHoldFrames = 0,
+                HoldMigrated = false
+            };
+
+            Assert.AreEqual(5, data.ResolveCargoSwapHoldFrames());
+            data.HoldMigrated = true;
+            Assert.AreEqual(0, data.ResolveCargoSwapHoldFrames());
         }
 
         [Test]
@@ -551,6 +767,23 @@ namespace NonsensicalKit.ScriptAnimation.Tests
             go.transform.position = Vector3.zero;
             go.transform.rotation = Quaternion.identity;
             return go.AddComponent<T>();
+        }
+
+        Transform CreateFork(string name, Transform parent)
+        {
+            var go = new GameObject(name);
+            _owned.Add(go);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            return go.transform;
+        }
+
+        static void SetPrivateField(object target, string name, object value)
+        {
+            target.GetType()
+                .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(target, value);
         }
 
         static void SetPause(PathNode node, float duration)

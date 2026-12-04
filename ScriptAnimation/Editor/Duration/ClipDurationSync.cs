@@ -23,7 +23,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             out float duration,
             bool recordUndo = true,
             bool refreshTimeline = true,
-            IExposedPropertyTable resolver = null)
+            IExposedPropertyTable resolver = null,
+            bool allowShrink = true)
         {
             duration = -1f;
             if (timelineClip?.asset is not IDurationResolvable resolvable)
@@ -40,6 +41,11 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 return false;
 
             duration = ScriptAnimTrackBase.ClampDuration(timelineClip, duration);
+
+            // 自动同步（新增 Clip 时整轨触发）只补足过短的，不把已有 Clip 改短。
+            // 需要按估算重新收紧时长时，用「刷新全部 ScriptAnim 轨时长」显式执行。
+            if (!allowShrink && timelineClip.duration > duration + 0.0005f)
+                return true;
 
             if (Mathf.Abs((float)timelineClip.duration - duration) < 0.0005f)
                 return true;
@@ -68,7 +74,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             out int failed,
             bool recordUndo = true,
             bool refreshTimeline = true,
-            bool syncCargoMarkers = true)
+            bool syncCargoMarkers = true,
+            bool allowShrink = true)
         {
             failed = 0;
             if (track == null)
@@ -97,7 +104,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                         out _,
                         recordUndo: false,
                         refreshTimeline: false,
-                        resolver: resolver))
+                        resolver: resolver,
+                        allowShrink: allowShrink))
                     updated++;
                 else
                     failed++;
@@ -186,7 +194,13 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 return;
 
             Object binding = GetTrackBinding(anyClipOnTrack);
-            TryApplyTrack(track, binding, out _, recordUndo: false, refreshTimeline: false);
+            TryApplyTrack(
+                track,
+                binding,
+                out _,
+                recordUndo: false,
+                refreshTimeline: false,
+                allowShrink: false);
         }
 
         private static bool ShouldAutoSyncTrack(TrackAsset track)

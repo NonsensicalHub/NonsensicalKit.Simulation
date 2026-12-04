@@ -213,6 +213,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     continue;
 
                 clip.start = time;
+                EnsureVisibleInitialDuration(clip);
                 if (seedFromAnim != null
                     && director != null
                     && clip.asset is TClip clipAsset
@@ -228,6 +229,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 TimelineEditor.Refresh(RefreshReason.ContentsAddedOrRemoved);
 
             return any;
+        }
+
+        /// <summary>
+        /// 新建 Clip 先给一段肉眼可辨的长度。Timeline 的 CreateClip 可能给出极短默认时长，
+        /// 起终点还没配好时时长估算会失败，Clip 就会缩成一条缝选不中。
+        /// </summary>
+        internal static void EnsureVisibleInitialDuration(TimelineClip clip)
+        {
+            if (clip == null || clip.duration >= DurationUtility.DegeneratePathHoldDuration)
+                return;
+            clip.duration = DurationUtility.DegeneratePathHoldDuration;
         }
     }
 
@@ -253,6 +265,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     continue;
 
                 clip.start = time;
+                ScriptAnimAddClipUtility.EnsureVisibleInitialDuration(clip);
                 if (clip.asset is PathMoveClip pathAsset && director != null)
                 {
                     if (director.GetGenericBinding(track) is PathMoveActor actor)

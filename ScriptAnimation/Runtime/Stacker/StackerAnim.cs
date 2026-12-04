@@ -57,60 +57,67 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("升降加速度")]
         [SerializeField] private float m_liftAcceleration = 1f;
 
-        [Header("货叉（取放货时停在原地，仅货叉运动）")]
-        [Tooltip("一级货叉 Transform")]
+        [Header("货叉（取放货时停在原地，仅货叉与升降轴运动）")]
+        [Tooltip("一级货叉 Transform；Clip 里行驶位/插入位都是沿下面这条本地伸缩轴的坐标，抬起/放下作用在升降轴上。")]
         [InspectorLabel("一级货叉")]
         [FormerlySerializedAs("m_fork")]
         [SerializeField] private Transform m_primaryFork;
 
-        [Tooltip("一级货叉本地运动轴（伸叉多为水平，抬升多为 +Y）")]
-        [InspectorLabel("一级货叉运动轴")]
+        [Tooltip("一级货叉伸缩轴：货叉 localPosition 在这条轴上的分量会被 Clip 的行驶位/插入位覆盖，其余分量不变。伸叉多为水平方向。")]
+        [InspectorLabel("一级货叉伸缩轴")]
         [FormerlySerializedAs("m_forkAxisLocal")]
         [SerializeField] private Vector3 m_primaryForkAxisLocal = Vector3.forward;
 
-        [Tooltip("二级货叉 Transform；通常是一级货叉子节点，可为空")]
+        [Tooltip("二级货叉 Transform；通常是一级货叉子节点，可为空。为空时 Clip 的二级参数整组忽略。")]
         [InspectorLabel("二级货叉")]
         [SerializeField] private Transform m_secondaryFork;
 
-        [Tooltip("二级货叉本地运动轴")]
+        [Tooltip("二级货叉相对其父节点（通常是一级货叉）的运动轴；与一级轴同向时，二级位置是额外伸出量。")]
         [InspectorLabel("二级货叉运动轴")]
         [SerializeField] private Vector3 m_secondaryForkAxisLocal = Vector3.forward;
 
         [Header("新增货叉 Clip 默认值 - 一级货叉")]
+        [Tooltip("货叉沿本地轴的速度（米/秒），用于把三个位置之间的距离换算成时间。")]
         [InspectorLabel("一级货叉速度")]
         [FormerlySerializedAs("m_forkSpeed")]
         [SerializeField] private float m_primaryForkSpeed = 0.8f;
 
-        [Tooltip("待机/行驶时的货叉偏移")]
-        [InspectorLabel("一级行驶偏移")]
+        [Tooltip("行驶位的本地轴坐标；采样只改该轴分量，不是相对当前位置的增量。")]
+        [InspectorLabel("一级行驶位")]
         [FormerlySerializedAs("m_defaultForkTravelOffset")]
         [SerializeField] private float m_defaultPrimaryForkTravelOffset;
 
-        [Tooltip("插入货架 / 放货时的货叉偏移")]
-        [InspectorLabel("一级放货/插入偏移")]
+        [Tooltip("插入货架 / 放货位的本地轴坐标。")]
+        [InspectorLabel("一级插入/放货位")]
         [FormerlySerializedAs("m_defaultForkPlaceOffset")]
         [SerializeField] private float m_defaultPrimaryForkPlaceOffset = 0.8f;
 
-        [Tooltip("载货抬起后的货叉偏移")]
-        [InspectorLabel("一级载货抬起偏移")]
-        [FormerlySerializedAs("m_defaultForkLiftOffset")]
-        [SerializeField] private float m_defaultPrimaryForkLiftOffset = 1f;
-
         [Header("新增货叉 Clip 默认值 - 二级货叉")]
+        [Tooltip("二级货叉相对父节点的运动速度（米/秒）。")]
         [InspectorLabel("二级货叉速度")]
         [SerializeField] private float m_secondaryForkSpeed = 0.8f;
 
-        [Tooltip("待机/行驶时的二级货叉偏移")]
-        [InspectorLabel("二级行驶偏移")]
+        [Tooltip("二级货叉相对父节点的行驶位本地轴坐标。")]
+        [InspectorLabel("二级行驶位")]
         [SerializeField] private float m_defaultSecondaryForkTravelOffset;
 
-        [Tooltip("插入货架 / 放货时的二级货叉偏移")]
-        [InspectorLabel("二级放货/插入偏移")]
+        [Tooltip("二级货叉相对父节点的插入/放货位本地轴坐标。")]
+        [InspectorLabel("二级插入/放货位")]
         [SerializeField] private float m_defaultSecondaryForkPlaceOffset = 0.8f;
 
-        [Tooltip("载货抬起后的二级货叉偏移")]
-        [InspectorLabel("二级载货抬起偏移")]
-        [SerializeField] private float m_defaultSecondaryForkLiftOffset = 1f;
+        [Header("新增货叉 Clip 默认值 - 升降")]
+        [Tooltip("抬升量（米，增量）：升降轴相对货位高度向上抬升多少。取货切货后抬这么多再收回，放货先抬这么多、切货后降回货位高度。")]
+        [InspectorLabel("抬起量")]
+        [FormerlySerializedAs("m_defaultPrimaryForkLiftOffset")]
+        [FormerlySerializedAs("m_defaultForkLiftOffset")]
+        [SerializeField] private float m_defaultLiftOffset = 0.3f;
+
+        [Tooltip("新增货叉 Clip 的货物切换停顿帧数；设为 0 则不生成货物切换 Marker。")]
+        [InspectorLabel("货物切换停顿帧数")]
+        [SerializeField] private int m_defaultCargoSwapHoldFrames = 5;
+
+        [HideInInspector]
+        [SerializeField] private bool m_holdMigrated = true;
 
         [Header("Home（无前序 / 未指定起点坐标时的回退）")]
         [InspectorLabel("Home 位置")]
@@ -152,16 +159,19 @@ namespace NonsensicalKit.ScriptAnimation
 
         public float DefaultPrimaryForkTravelOffset => m_defaultPrimaryForkTravelOffset;
         public float DefaultPrimaryForkPlaceOffset => m_defaultPrimaryForkPlaceOffset;
-        public float DefaultPrimaryForkLiftOffset => m_defaultPrimaryForkLiftOffset;
 
         public float DefaultSecondaryForkTravelOffset => m_defaultSecondaryForkTravelOffset;
         public float DefaultSecondaryForkPlaceOffset => m_defaultSecondaryForkPlaceOffset;
-        public float DefaultSecondaryForkLiftOffset => m_defaultSecondaryForkLiftOffset;
+
+        public float DefaultLiftOffset => m_defaultLiftOffset;
+        /// <summary>旧组件没有停顿帧字段，反序列化得到 0；迁移前按 5 帧处理。</summary>
+        public int DefaultCargoSwapHoldFrames
+            => !m_holdMigrated ? 5 : Mathf.Max(0, m_defaultCargoSwapHoldFrames);
 
         /// <summary>兼容旧 API。</summary>
         public float DefaultForkTravelOffset => m_defaultPrimaryForkTravelOffset;
         public float DefaultForkPlaceOffset => m_defaultPrimaryForkPlaceOffset;
-        public float DefaultForkLiftOffset => m_defaultPrimaryForkLiftOffset;
+        public float DefaultForkLiftOffset => m_defaultLiftOffset;
 
         static Vector3 NormalizeAxis(Vector3 axis)
             => axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.forward;
@@ -224,13 +234,14 @@ namespace NonsensicalKit.ScriptAnimation
 
             data.ForkTravelOffset = m_defaultPrimaryForkTravelOffset;
             data.ForkPlaceOffset = m_defaultPrimaryForkPlaceOffset;
-            data.ForkLiftOffset = m_defaultPrimaryForkLiftOffset;
             data.ForkSpeed = m_primaryForkSpeed;
 
             data.SecondaryForkTravelOffset = m_defaultSecondaryForkTravelOffset;
             data.SecondaryForkPlaceOffset = m_defaultSecondaryForkPlaceOffset;
-            data.SecondaryForkLiftOffset = m_defaultSecondaryForkLiftOffset;
             data.SecondaryForkSpeed = m_secondaryForkSpeed;
+
+            data.LiftOffset = m_defaultLiftOffset;
+            data.CargoSwapHoldFrames = DefaultCargoSwapHoldFrames;
         }
 
         /// <summary>当前货位参考点：行走轴位置上，用升降轴覆盖其轴向分量。</summary>
@@ -301,6 +312,18 @@ namespace NonsensicalKit.ScriptAnimation
                 SignedAxisUtil.GetComponent(slotWorld, m_liftDirection));
         }
 
+        /// <summary>当前升降轴在升降方向上的世界高度（绝对坐标）。</summary>
+        public float CurrentLiftHeight
+            => SignedAxisUtil.GetComponent(LiftAxis.position, m_liftDirection);
+
+        /// <summary>只写升降轴在升降方向上的世界高度分量，不动行走轴。</summary>
+        public void ApplyLiftHeight(float height)
+        {
+            Transform lift = LiftAxis;
+            lift.position = SignedAxisUtil.WithComponent(
+                lift.position, m_liftDirection, height);
+        }
+
 #if UNITY_EDITOR
         private void Reset()
         {
@@ -309,6 +332,13 @@ namespace NonsensicalKit.ScriptAnimation
 
         private void OnValidate()
         {
+            if (!m_holdMigrated)
+            {
+                if (m_defaultCargoSwapHoldFrames <= 0)
+                    m_defaultCargoSwapHoldFrames = 5;
+                m_holdMigrated = true;
+            }
+
             if (!m_hasHome)
                 CaptureHomeFromCurrent();
 

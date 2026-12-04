@@ -115,7 +115,7 @@ namespace NonsensicalKit.ScriptAnimation
             if (type == typeof(StackerBehaviour))
                 return ProcessStacker(input, actor, info, holdEnd, timelineClip);
             if (type == typeof(StackerForkBehaviour))
-                return ProcessStackerFork(input, actor, holdEnd, timelineClip);
+                return ProcessStackerFork(input, actor, info, holdEnd, timelineClip);
             if (type == typeof(CommentBehaviour))
                 return false;
             return false;
@@ -595,7 +595,7 @@ namespace NonsensicalKit.ScriptAnimation
         }
 
         private bool ProcessStackerFork(
-            Playable input, ScriptAnimActor actor, bool holdEnd, TimelineClip timelineClip)
+            Playable input, ScriptAnimActor actor, FrameData info, bool holdEnd, TimelineClip timelineClip)
         {
             var anim = actor as StackerAnim;
             if (anim == null)
@@ -615,12 +615,27 @@ namespace NonsensicalKit.ScriptAnimation
 
             // 货叉 Clip 不改车体；seek 时仍须钉住前序 Stacker 终点或 Home，避免槽位粘滞
             var fallback = StackerSampler.ResolvePreviousClipEnd(anim, timelineClip);
+            bool pinned = fallback.HasValue || anim.HasHome;
             if (fallback.HasValue)
                 anim.ApplySlotPosition(fallback.Value);
             else if (anim.HasHome)
                 anim.ApplyHomePose();
 
-            StackerForkSampler.Sample(anim, behaviour.Data, NormalizedTime(inputPlayable, holdEnd));
+            // 钉好后再锁存货位高度：整段 Clip 都用这个基准。
+            // 没有前序 StackerClip 也没有 Home 时升降轴不会被钉住，
+            // 若每帧读活的高度，抬升量会被逐帧叠加。
+            // 钉位时每帧重新取也无妨（钉位后的值就是货位高度），钉不住时只在开场取一次。
+            float normalized = NormalizedTime(inputPlayable, holdEnd);
+            if (pinned || info.seekOccurred || normalized <= 1e-4f)
+                behaviour.SlotHeightResolved = false;
+            float slotHeight = behaviour.EnsureSlotHeight(anim);
+
+            StackerForkSampler.Sample(
+                anim,
+                behaviour.Data,
+                normalized,
+                slotHeight,
+                TimelineFrameRate(timelineClip));
             return true;
         }
     }
