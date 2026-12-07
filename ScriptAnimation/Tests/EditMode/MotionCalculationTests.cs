@@ -530,11 +530,61 @@ namespace NonsensicalKit.ScriptAnimation.Tests
                 StackerForkSampler.EstimateDuration(anim, data, 60f),
                 1e-3f);
 
+            // 退化时放货也要能取到停顿窗口（原来停顿段固定在 S2，放货取不到）
+            data.Mode = ForkliftMode.PutDown;
+            Assert.IsTrue(StackerForkSampler.TryGetCargoSwapWindow(
+                anim, data, 60f, out CargoSwapWindow degeneratePutDown));
+            Assert.AreEqual(0f, degeneratePutDown.LocalStart, 1e-3f);
+            Assert.AreEqual(
+                DurationUtility.DegeneratePathHoldDuration,
+                degeneratePutDown.ContentDuration,
+                1e-3f);
+            data.Mode = ForkliftMode.PickUp;
+
             data.ForkPlaceOffset = 0.8f;
             Assert.IsFalse(StackerForkSampler.IsDegenerate(anim, data));
             Assert.Greater(
                 StackerForkSampler.EstimateDuration(anim, data, 60f),
                 DurationUtility.DegeneratePathHoldDuration);
+        }
+
+        [Test]
+        public void Stacker_StartFallsBackToCurrentSlotWhenNothingConfigured()
+        {
+            StackerAnim anim = CreateActor<StackerAnim>("StackerNoStart");
+            anim.transform.position = new Vector3(3f, 1.5f, 4f);
+
+            var data = new StackerClipData(); // HasStartCell = false
+            Assert.IsFalse(data.HasStartCell);
+
+            // 无 StartCell / 前序 / Home：原来直接返回 false，整段 Clip 不采样（机器卡死），
+            // 现在退回当前货位，至少能从场景摆放位置走起来。
+            Assert.IsTrue(StackerSampler.TryResolveStartWorld(
+                anim, data, StackerSampler.TimelineStartFallback.None, out Vector3 start));
+            Assert.AreEqual(3f, start.x, 1e-3f);
+            Assert.AreEqual(4f, start.z, 1e-3f);
+        }
+
+        [Test]
+        public void PathMoveActor_NoHomeUsesCapturedScenePose()
+        {
+            PathMoveActor rail = CreateActor<PathMoveActor>("RailNoHome");
+            rail.transform.position = new Vector3(2f, 0f, 3f);
+
+            rail.ResolveHomePoseOrFallback(out Vector3 first, out _, "test");
+            Assert.AreEqual(2f, first.x, 1e-3f);
+            Assert.AreEqual(3f, first.z, 1e-3f);
+
+            // 模拟采样已把 Body 驱动到别处：锁存值不能跟着走，否则 scrub 时起点会漂。
+            rail.transform.position = new Vector3(10f, 0f, 10f);
+            rail.ResolveHomePoseOrFallback(out Vector3 second, out _, "test");
+            Assert.AreEqual(first.x, second.x, 1e-4f);
+            Assert.AreEqual(first.z, second.z, 1e-4f);
+
+            // 显式重置后重新按当前位置捕获。
+            rail.ResetLiveHomeCapture();
+            rail.ResolveHomePoseOrFallback(out Vector3 third, out _, "test");
+            Assert.AreEqual(10f, third.x, 1e-3f);
         }
 
         [Test]

@@ -65,7 +65,7 @@ namespace NonsensicalKit.ScriptAnimation
             anim.ResolveHomePoseOrFallback(out homePos, out homeRot, reason);
             sourceLabel = anim.HasHome
                 ? $"{reason}：组件 Home"
-                : $"{reason}：未配置 Home，已回退原点朝前";
+                : $"{reason}：未配置 Home，已用场景当前位姿";
             return ScriptAnimHomeSource.ComponentHome;
         }
         public static ScriptAnimHomeSource Resolve(

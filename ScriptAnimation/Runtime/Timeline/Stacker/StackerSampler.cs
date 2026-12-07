@@ -132,11 +132,14 @@ namespace NonsensicalKit.ScriptAnimation
                 return true;
             }
 
+            // 三者都没有时不能直接失败（否则整段 Clip 不采样、机器卡在原地），
+            // 用当前货位作为开场基准；只取一次由调用方的 EndpointsResolved 缓存保证。
+            worldPos = anim.CurrentSlotPosition;
             Debug.LogWarning(
-                "[Stacker] 时 StartCell / 前序 Stacker / Home，无法确定性解析开场位置。" +
-                "请配置 StartCell、前序 StackerClip，或在 StackerAnim 上捕获 Home。",
+                "[Stacker] 未配置 StartCell / 前序 Stacker / Home，已用当前货位作为开场位置。" +
+                "建议配置 StartCell、前序 StackerClip，或在 StackerAnim 上捕获 Home。",
                 anim);
-            return false;
+            return true;
         }
 
         /// <summary>前序 StackerClip 结束世界位置（可选）。</summary>

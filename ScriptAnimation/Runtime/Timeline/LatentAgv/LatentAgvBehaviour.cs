@@ -14,7 +14,7 @@ namespace NonsensicalKit.ScriptAnimation
         [NonSerialized] public ScriptAnimPoint MovePoint;
 
         /// <summary>
-        /// 开场 Home 只解析一次并缓存（前序结束位姿或组件 Home，不读 Body）。
+        /// 开场 Home 只解析一次并缓存。无前序时用组件 Home；未配置则用 Clip 首次采样时的场景当前位姿。
         /// </summary>
         [NonSerialized] public bool HomeResolved;
         [NonSerialized] public Vector3 CachedHomePos;
@@ -42,7 +42,7 @@ namespace NonsensicalKit.ScriptAnimation
             if (anim == null || ClipAsset == null)
                 return false;
 
-            ScriptAnimHomeResolver.Resolve(
+            var source = ScriptAnimHomeResolver.Resolve(
                 timelineClip,
                 ClipAsset,
                 anim,
@@ -51,6 +51,18 @@ namespace NonsensicalKit.ScriptAnimation
                 out CachedHomeRot,
                 out CachedRotateMode,
                 out _);
+
+            // 前序解析失败时不要用原点开场（会瞬移），退回组件 Home 或场景当前位姿。
+            if (source == ScriptAnimHomeSource.Failed)
+            {
+                CachedRotateMode = ForkliftRotateMode.Instant;
+                ScriptAnimHomeResolver.ApplyComponentHome(
+                    anim,
+                    out CachedHomePos,
+                    out CachedHomeRot,
+                    out _,
+                    $"Clip「{timelineClip?.displayName}」前序位姿解析失败");
+            }
 
             HomeResolved = true;
             return true;

@@ -39,7 +39,7 @@ namespace NonsensicalKit.ScriptAnimation
         [SerializeField] private Vector3 m_pathOffset;
 
         [Header("Home（无前序开场）")]
-        [Tooltip("轨上第一段 Clip / 找不到前序时用此位姿开场，不读场景当前 Transform。")]
+        [Tooltip("轨上第一段 Clip / 找不到前序时用此位姿开场。未勾选时退回 Clip 首次采样时的场景当前位姿。")]
         [InspectorLabel("已设置 Home")]
         [SerializeField] private bool m_hasHome;
 
@@ -172,8 +172,23 @@ namespace NonsensicalKit.ScriptAnimation
         }
 
         /// <summary>
-        /// 无前序开场位姿：优先组件 Home；未配置时确定性回退到原点+ 偏航 0，并 Warning。
-    /// </summary>
+        /// 未配置 Home 时的开场基准：首次解析时锁存场景当前位姿，之后整段会话固定。
+        /// 若每次解析都重读 Transform，scrub 会把已被驱动的中间位姿当成起点，
+        /// 起点追着当前帧走，动作会逐帧收缩、位置也会漂。
+        /// </summary>
+        [System.NonSerialized] private bool m_liveHomeCaptured;
+        [System.NonSerialized] private Vector3 m_liveHomePosition;
+        [System.NonSerialized] private Quaternion m_liveHomeRotation;
+
+        void OnEnable()
+        {
+            // 进入播放 / 重新加载场景时重新按当前摆放位姿捕获一次。
+            m_liveHomeCaptured = false;
+        }
+
+        /// <summary>
+        /// 无前序开场位姿：优先组件 Home；未配置时用场景当前位姿（锁存一次），并 Warning。
+        /// </summary>
         public void ResolveHomePoseOrFallback(
             out Vector3 position,
             out Quaternion rotation,
@@ -182,16 +197,17 @@ namespace NonsensicalKit.ScriptAnimation
             if (TryGetHomePose(out position, out rotation))
                 return;
 
-            position = Vector3.zero;
-            rotation = RotationFromYawDegrees(0f, Quaternion.identity);
+            EnsureLiveHomeCaptured();
+            position = m_liveHomePosition;
+            rotation = m_liveHomeRotation;
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
             ScriptAnimWarn.Once(
                 this,
-                $"[ScriptAnim] {who}：未配置默认 Home，回退原点朝前（偏航0）。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
+                $"[ScriptAnim] {who}：未配置默认 Home，已用场景当前位姿开场。" +
+                "建议在 PathMoveActor 上「从当前位姿捕获 Home」把起点固定下来。");
         }
 
-        /// <summary>仅取 Home 朝向；未配置时回退偏航 0 并 Warning。</summary>
+        /// <summary>仅取 Home 朝向；未配置时回退传入的几何朝向并 Warning。</summary>
         public Quaternion ResolveHomeRotationOrFallback(
             Quaternion geometricFallback,
             string callerLabel = null)
@@ -202,23 +218,45 @@ namespace NonsensicalKit.ScriptAnimation
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
             ScriptAnimWarn.Once(
                 this,
-                $"[ScriptAnim] {who}：未配置默认 Home 朝向，使用默认零偏航回退。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
+                $"[ScriptAnim] {who}：未配置默认 Home 朝向，使用传入的几何朝向回退。" +
+                "建议在 PathMoveActor 上「从当前位姿捕获 Home」把朝向固定下来。");
             return geometricFallback;
         }
 
-        /// <summary>仅取 Home 位置；未配置时回退原点并 Warning。</summary>
+        /// <summary>仅取 Home 位置；未配置时用场景当前位姿（锁存一次）并 Warning。</summary>
         public Vector3 ResolveHomePositionOrFallback(string callerLabel = null)
         {
             if (m_hasHome)
                 return m_homePosition;
 
+            EnsureLiveHomeCaptured();
             string who = string.IsNullOrEmpty(callerLabel) ? name : callerLabel;
             ScriptAnimWarn.Once(
                 this,
-                $"[ScriptAnim] {who}：未配置默认 Home 位置，回退原点。" +
-                "请在 PathMoveActor 上「从当前位姿捕获 Home」。");
-            return Vector3.zero;
+                $"[ScriptAnim] {who}：未配置默认 Home 位置，已用场景当前位姿开场。" +
+                "建议在 PathMoveActor 上「从当前位姿捕获 Home」把起点固定下来。");
+            return m_liveHomePosition;
+        }
+
+        /// <summary>让下一次「无 Home」解析重新按场景当前位姿捕获（不立即读取）。</summary>
+        public void ResetLiveHomeCapture()
+        {
+            m_liveHomeCaptured = false;
+        }
+
+        void EnsureLiveHomeCaptured()
+        {
+            if (m_liveHomeCaptured)
+                return;
+
+            Transform body = Body != null ? Body : MoverTransform;
+            if (body != null)
+            {
+                m_liveHomePosition = body.position;
+                m_liveHomeRotation = body.rotation;
+            }
+
+            m_liveHomeCaptured = true;
         }
 
         /// <summary>写入组件 Home（或确定性回退），供首 Clip 之前 / 任意 seek 开场使用。</summary>

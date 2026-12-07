@@ -56,8 +56,8 @@ namespace NonsensicalKit.ScriptAnimation
                 ResolveFailed = true;
                 EndpointsResolved = true;
                 Debug.LogWarning(
-                    $"[Stacker] 无法解析起点货位（HasStartCell={Data.HasStartCell} " +
-                    $"{StackerSampler.FormatCell(Data.StartCell)}；需前序 Stacker、StartCell 或组件 Home）。",
+                    $"[Stacker] 无法解析起点货位 {StackerSampler.FormatCell(Data.StartCell)}" +
+                    "（已配置 StartCell 但 WarehouseManager / CellPositionTable 查不到该货位）。",
                     anim);
                 return false;
             }

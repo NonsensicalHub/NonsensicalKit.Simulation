@@ -22,7 +22,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             EditorGUILayout.HelpBox(
                 "起终点为货位坐标（层/列/排/深），经 WarehouseManager 或 CellPositionTable 解析世界位置。\n" +
                 "双轴各沿 StackerAnim 配置的单一世界方向同时加减速；改参后自动同步时长（也可 Track「按速度刷新」）。\n" +
-                "HasStartCell=false 时：前序 StackerClip 终点 / Home。",
+                "HasStartCell=false 时：前序 StackerClip 终点 / Home / 当前货位（三者都没有时）。",
                 MessageType.Info);
 
             if (binding is StackerAnim anim && clipAsset.Data != null)
@@ -66,7 +66,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                     SignedAxisUtil.GetComponent(delta, anim.LiftDirection));
                 string startLabel = clipAsset.Data.HasStartCell
                     ? StackerSampler.FormatCell(clipAsset.Data.StartCell)
-                    : "（前序/Home）";
+                    : "（前序/Home/当前货位）";
 
                 EditorGUILayout.HelpBox(
                     $"起点 {startLabel} → {startPos}\n" +

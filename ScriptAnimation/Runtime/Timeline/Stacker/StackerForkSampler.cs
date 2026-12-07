@@ -269,14 +269,12 @@ namespace NonsensicalKit.ScriptAnimation
 
             if (extendDist <= 1e-4f && retractDist <= 1e-4f && liftAmount <= 1e-4f)
             {
-                return new PhaseTimes
-                {
-                    S1 = 0f,
-                    S2 = Mathf.Max(DurationUtility.DegeneratePathHoldDuration, hold),
-                    S3 = 0f,
-                    S4 = 0f,
-                    S5 = 0f
-                };
+                // 货叉与升降轴都不动：整段只留一段可见占位时长。
+                // 停顿段要落在各自的停顿相位上（取货 S2 / 放货 S4），否则放货取不到货物切换窗口。
+                float idle = Mathf.Max(DurationUtility.DegeneratePathHoldDuration, hold);
+                return pickUp
+                    ? new PhaseTimes { S1 = 0f, S2 = idle, S3 = 0f, S4 = 0f, S5 = 0f }
+                    : new PhaseTimes { S1 = 0f, S2 = 0f, S3 = 0f, S4 = idle, S5 = 0f };
             }
 
             // 取货：S1=伸叉 S2=停顿 S3=抬升 S4=收叉 S5=降下

@@ -1,10 +1,5 @@
 using System.Collections.Generic;
 using NaughtyAttributes;
-#if UNITY_2022_3_OR_NEWER
-using Unity.Cinemachine;
-#else
-using Cinemachine;
-#endif
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -120,7 +115,8 @@ public class TimelineCameraTrackToggle : MonoBehaviour
 
         foreach (var track in timeline.GetOutputTracks())
         {
-            if (track is not CinemachineTrack)
+            // CM2: Cinemachine.CinemachineTrack；CM3: Unity.Cinemachine.CinemachineTrack
+            if (track.GetType().Name != "CinemachineTrack")
                 continue;
 
             if (!string.IsNullOrWhiteSpace(m_trackName) &&

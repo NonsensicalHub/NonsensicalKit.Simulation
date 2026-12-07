@@ -8,7 +8,7 @@ namespace NonsensicalKit.ScriptAnimation
     public class StackerClipData
     {
         [Header("货位坐标（层 / 列 / 排 / 深）")]
-        [Tooltip("是否指定起点坐标；关闭则用前序 StackerClip 终点 / Home（须已捕获）")]
+        [Tooltip("是否指定起点坐标；关闭则用前序 StackerClip 终点 / Home / 当前货位")]
         [InspectorLabel("指定起点货位")]
         public bool HasStartCell;
 

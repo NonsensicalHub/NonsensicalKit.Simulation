@@ -888,7 +888,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 979135906601088569}
-  - component: {fileID: 818378731102970964}
   - component: {fileID: 1421439264002195499}
   - component: {fileID: 470430056574846568}
   m_Layer: 5
@@ -917,28 +916,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &818378731102970964
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8182378052441697724}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3ecbe28de35a1e44d9a6a6f9f3455662, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  screen: {fileID: 0}
-  canvasScreen: {fileID: 0}
-  texture: {fileID: 0}
-  path: 
-  flipTextureX: 1
-  flipTextureY: 1
-  playOnAwake: 0
-  m_multAudio: 1
-  logToConsole: 0
-  m_antiAliasing: 4
 --- !u!114 &1421439264002195499
 MonoBehaviour:
   m_ObjectHideFlags: 0

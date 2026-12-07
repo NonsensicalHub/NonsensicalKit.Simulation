@@ -2595,7 +2595,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 9187685208349757972}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c8a41f6e2b7349d0a1e5c7d92f0b3a18, type: 3}
+  m_Script: {fileID: 11500000, guid: f9c55068a636f3c448e47dfd0ef22939, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_temperatureVisualManager: {fileID: 6030095038381926679}
@@ -4264,7 +4264,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6a47e50e3236f23439ad53e0a621c4b3, type: 3}
+  m_Script: {fileID: 11500000, guid: ce59be3cf58d394439084264c0c30d9e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1001 &1454561305761776901
@@ -4992,7 +4992,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 876c074316efe994daafc72f07231852, type: 3}
+  m_Script: {fileID: 11500000, guid: dfb346878f3e9024d8998d86e660af26, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!224 &7197612898371850754 stripped
@@ -5777,7 +5777,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b04c171774742374b9bc7ae9d2077f1b, type: 3}
+  m_Script: {fileID: 11500000, guid: 972d763ee17f3f642bff7bf6ef7dd65f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!224 &7057225444829805351 stripped

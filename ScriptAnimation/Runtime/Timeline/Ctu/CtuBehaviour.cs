@@ -15,9 +15,9 @@ namespace NonsensicalKit.ScriptAnimation
 
         /// <summary>
         /// 开场车体位姿与机构状态只解析一次并缓存。
-    /// 无前序时车体来自组件 Home；机构默认行驶态，
+        /// 无前序时车体用组件 Home（未配置则用 Clip 首次采样时的场景当前位姿）；机构默认行驶态，
         /// 若同轨前序 CTU 结束未回正则从其结束转台/升降起。
-    /// </summary>
+        /// </summary>
         [NonSerialized] public bool HomeResolved;
         [NonSerialized] public Vector3 CachedHomePos;
         [NonSerialized] public Quaternion CachedHomeRot;
@@ -46,13 +46,25 @@ namespace NonsensicalKit.ScriptAnimation
             if (anim == null || ClipAsset == null || Data == null)
                 return false;
 
-            ScriptAnimHomeResolver.ResolveCtuBodyHome(
+            var source = ScriptAnimHomeResolver.ResolveCtuBodyHome(
                 timelineClip,
                 ClipAsset,
                 anim,
                 resolver,
                 out CachedHomePos,
-                out CachedHomeRot);
+                out CachedHomeRot,
+                out _);
+
+            // 前序解析失败时不要用原点开场（会瞬移），退回组件 Home 或场景当前位姿。
+            if (source == ScriptAnimHomeSource.Failed)
+            {
+                ScriptAnimHomeResolver.ApplyComponentHome(
+                    anim,
+                    out CachedHomePos,
+                    out CachedHomeRot,
+                    out _,
+                    $"Clip「{timelineClip?.displayName}」前序位姿解析失败");
+            }
 
             ScriptAnimHomeResolver.ResolveCtuMechanismStart(
                 timelineClip,

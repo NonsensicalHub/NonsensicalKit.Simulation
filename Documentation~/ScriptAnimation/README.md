@@ -195,7 +195,7 @@ FilmWrap
 7. WorldRotationLock：另建 ScriptDedicatedTrack 绑定 WorldRotationLockAnim（可挂任意物体，不必挂在车上）；
    Target 指向要锁的节点。多车时各锁各的 Target；移动 Mixer 仅对「Target 属于本车层级」的活跃 Lock 在位移后再写一次。
 
-8. 车体 / 堆垛机 / 机械臂请先捕获 Home；无前序且未指定起点时用 Home，未配置会 Warning 并回退原点/零角。
+8. 车体 / 堆垛机 / 机械臂建议先捕获 Home 固定开场位姿；无前序且未配置 Home 时，用 Clip 首次采样时的场景当前位姿开场（只锁存一次，避免 scrub 时基准跟着 Body 漂移），并给出 Warning。堆垛机无 StartCell / 前序 / Home 时用当前货位开场，不再整段不采样。机械臂无前序时仍回退 Home 关节角（零角）。
 
 9. 与 CineShot 同 Timeline：本模块只在 Mixer `ProcessFrame` 写 Transform，CineShot 在 LateUpdate（order 80）再采样，不抢位姿。跟拍请绑 Actor / 货叉 / 平台 / 臂尖，不要绑静止的 ScriptAnimPoint。不要在 CineShotRig 之后（execution order > 80）再 `Evaluate` 本导演或改被跟拍节点。
 
