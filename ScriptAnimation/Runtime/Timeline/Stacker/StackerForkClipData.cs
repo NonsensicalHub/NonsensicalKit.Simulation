@@ -7,32 +7,32 @@ namespace NonsensicalKit.ScriptAnimation
     [Serializable]
     public class StackerForkClipData
     {
-        [Tooltip("取货：伸到插入/放货位停顿切货后，升降轴抬升抬起量再收回；放货：先抬起并伸到插入/放货位，降回货位高度后停顿切货，再收回。")]
+        [Tooltip("取货：先伸到伸出坐标、停顿切货，再抬升托货抬升量后收回；放货：先抬升，伸到伸出坐标，降回货位高度后停顿切货，再收回。")]
         [InspectorLabel("模式")]
         public ForkliftMode Mode = ForkliftMode.PickUp;
 
-        [Header("升降（抬升/放下整机升降轴，只抬一次）")]
-        [Tooltip("抬升量（米，增量）：升降轴相对货位高度向上抬升多少。取货：切货后抬这么多再收回；放货：先抬这么多，伸叉进入后在切货前降回货位高度。")]
-        [InspectorLabel("抬起量")]
+        [Header("升降轴（相对货位高度抬一次）")]
+        [Tooltip("升降轴相对当前货位高度再向上抬多少（米，增量）。用来把货物托离货格或先抬高再伸入。取货：切货后抬这么多再收叉；放货：先抬这么多，伸入后再降回货位高度切货。")]
+        [InspectorLabel("托货抬升量")]
         [FormerlySerializedAs("ForkLiftOffset")]
         public float LiftOffset = 0.3f;
 
-        [Header("一级货叉位置（米，沿一级货叉本地伸缩轴）")]
-        [Tooltip("行驶位的本地轴坐标（不是相对当前位置的增量）。采样只改该轴分量，其余本地坐标不变。取货开场/结束停在这里，放货相反。")]
-        [InspectorLabel("一级行驶位")]
+        [Header("一级货叉伸缩（本地轴坐标，米）")]
+        [Tooltip("货叉缩回、机身可沿巷道行走时的本地轴坐标（不是相对当前位置的增量）。采样只改该轴分量。取货开场/结束停在这里。")]
+        [InspectorLabel("一级收回坐标")]
         public float ForkTravelOffset;
 
-        [Tooltip("插入货架 / 放货位的本地轴坐标。货叉在这条轴上只做伸（行驶位↔此位）与缩。")]
-        [InspectorLabel("一级插入/放货位")]
+        [Tooltip("货叉伸进货格、对接托盘时的本地轴坐标。货叉在伸缩轴上只在「收回坐标 ↔ 伸出坐标」之间运动。")]
+        [InspectorLabel("一级伸出坐标")]
         public float ForkPlaceOffset = 0.8f;
 
-        [Header("二级货叉位置（米，相对其父节点；未绑定二级货叉时整组忽略）")]
-        [Tooltip("二级货叉相对父节点（通常是一级货叉）的本地轴坐标。二级常是一级子节点：一级伸出时它会跟着走，这里配的是额外位移。")]
-        [InspectorLabel("二级行驶位")]
+        [Header("二级货叉伸缩（相对父节点，米；未绑定则忽略）")]
+        [Tooltip("二级货叉相对父节点（通常是一级货叉）缩回时的本地轴坐标。一级伸出时二级会跟着走，这里只配额外位移。")]
+        [InspectorLabel("二级收回坐标")]
         public float SecondaryForkTravelOffset;
 
-        [Tooltip("二级货叉在插入/放货时的本地轴坐标（相对父节点）。")]
-        [InspectorLabel("二级插入/放货位")]
+        [Tooltip("二级货叉相对父节点、伸进货格时的本地轴坐标。")]
+        [InspectorLabel("二级伸出坐标")]
         public float SecondaryForkPlaceOffset = 0.8f;
 
         [Header("速度与货物切换")]
@@ -44,7 +44,7 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("二级货叉速度")]
         public float SecondaryForkSpeed = 0.8f;
 
-        [Tooltip("货叉停在插入/放货位、供车上货与货位货物显隐切换的停顿帧数，按当前 Timeline 帧率换算。设为 0 则不生成货物切换 Marker。")]
+        [Tooltip("货叉停在伸出坐标、供车上货与货位货物显隐切换的停顿帧数，按当前 Timeline 帧率换算。设为 0 则不生成货物切换 Marker。")]
         [InspectorLabel("货物切换停顿帧数")]
         public int CargoSwapHoldFrames = 5;
 

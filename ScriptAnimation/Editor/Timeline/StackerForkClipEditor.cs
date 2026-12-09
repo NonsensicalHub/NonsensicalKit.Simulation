@@ -28,12 +28,12 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             if (s_showMotion)
             {
                 EditorGUILayout.HelpBox(
-                    "机身停在当前货位，一级/二级货叉沿各自本地伸缩轴做伸/缩，升降轴沿升降方向做抬升/放下。\n" +
-                    "取货：伸叉到插入/放货位 → 停顿切货 → 抬升抬起量 → 收叉 → 降回货位高度。\n" +
-                    "放货：先抬起抬起量 → 伸叉到插入/放货位 → 降回货位高度（货叉仍在插入位）→ 停顿切货 → 收叉。\n" +
-                    "行驶位 / 插入放货位是货叉伸缩轴上的本地坐标（米）；抬起量是升降轴相对货位高度的增量（米）。\n" +
+                    "机身停在当前货位。货叉只在伸缩轴上伸/缩，升降轴只负责把货物托离或落下。\n" +
+                    "取货：伸到伸出坐标 → 停顿切货 → 抬升托货抬升量 → 收到收回坐标 → 降回货位高度。\n" +
+                    "放货：先抬升 → 伸到伸出坐标 → 降回货位高度（货叉仍伸出）→ 停顿切货 → 收到收回坐标。\n" +
+                    "收回/伸出坐标是货叉伸缩轴上的本地坐标（米），不是增量；托货抬升量是升降轴相对货位高度再抬多少（米）。\n" +
                     "货位高度基准在 Clip 开场锁存一次（有前序 StackerClip 时用其终点货位高度，否则用当前升降轴位置）。\n" +
-                    "二级货叉通常是一级的子节点，它的伸缩位是相对父节点的额外位移；未绑定二级货叉时，二级参数整组忽略。\n" +
+                    "二级货叉通常是一级的子节点，它的坐标是相对父节点的额外位移；未绑定二级货叉时，二级参数整组忽略。\n" +
                     "停顿帧数按当前 Timeline 帧率换算，停顿处会生成货物切换 Marker。",
                     MessageType.None);
             }
@@ -50,9 +50,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 if (StackerForkSampler.IsDegenerate(anim, clipAsset.Data))
                 {
                     EditorGUILayout.HelpBox(
-                        "货叉的行驶位和插入/放货位配成同一个值，货叉不会动。" +
+                        "货叉的收回坐标和伸出坐标配成同一个值，货叉不会动。" +
                         $"已保留 {DurationUtility.DegeneratePathHoldDuration:F2} s 可见占位时长，" +
-                        "否则新建 Clip 会缩成无法点选的一条缝。请检查两个位置配置。",
+                        "否则新建 Clip 会缩成无法点选的一条缝。请检查两个坐标。",
                         MessageType.Warning);
                 }
 
@@ -61,15 +61,15 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 sb.AppendLine($"估算时长: {(est > 0f ? est.ToString("F3") : "-")} s" +
                               $"（含货物切换停顿 {clipAsset.Data.CargoSwapHoldFrames} 帧 / {frameRate:F0} fps）");
 
-                sb.AppendLine($"升降轴抬起量 {clipAsset.Data.LiftOffset:F2} m（相对货位高度，整机只抬一次）");
+                sb.AppendLine($"托货抬升量 {clipAsset.Data.LiftOffset:F2} m（相对货位高度，整机只抬一次）");
 
                 if (anim.PrimaryFork != null)
                 {
                     sb.AppendLine(
                         $"一级货叉轴 {anim.PrimaryForkAxisLocal}  速度 {clipAsset.Data.ForkSpeed:F2} m/s");
                     sb.AppendLine(
-                        $"  行驶位 {clipAsset.Data.ForkTravelOffset:F2}  " +
-                        $"插入/放货位 {clipAsset.Data.ForkPlaceOffset:F2}");
+                        $"  收回 {clipAsset.Data.ForkTravelOffset:F2}  " +
+                        $"伸出 {clipAsset.Data.ForkPlaceOffset:F2}");
                 }
                 else
                 {
@@ -82,8 +82,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                         $"二级货叉轴 {anim.SecondaryForkAxisLocal}（相对父节点）  " +
                         $"速度 {clipAsset.Data.SecondaryForkSpeed:F2} m/s");
                     sb.AppendLine(
-                        $"  行驶位 {clipAsset.Data.SecondaryForkTravelOffset:F2}  " +
-                        $"插入/放货位 {clipAsset.Data.SecondaryForkPlaceOffset:F2}");
+                        $"  收回 {clipAsset.Data.SecondaryForkTravelOffset:F2}  " +
+                        $"伸出 {clipAsset.Data.SecondaryForkPlaceOffset:F2}");
                 }
                 else
                 {

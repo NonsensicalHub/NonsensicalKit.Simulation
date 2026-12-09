@@ -58,12 +58,12 @@ namespace NonsensicalKit.ScriptAnimation
         [SerializeField] private float m_liftAcceleration = 1f;
 
         [Header("货叉（取放货时停在原地，仅货叉与升降轴运动）")]
-        [Tooltip("一级货叉 Transform；Clip 里行驶位/插入位都是沿下面这条本地伸缩轴的坐标，抬起/放下作用在升降轴上。")]
+        [Tooltip("一级货叉 Transform。Clip 里收回/伸出坐标都写在下面这条本地伸缩轴上；托货抬升作用在升降轴上。")]
         [InspectorLabel("一级货叉")]
         [FormerlySerializedAs("m_fork")]
         [SerializeField] private Transform m_primaryFork;
 
-        [Tooltip("一级货叉伸缩轴：货叉 localPosition 在这条轴上的分量会被 Clip 的行驶位/插入位覆盖，其余分量不变。伸叉多为水平方向。")]
+        [Tooltip("一级货叉伸缩轴：货叉 localPosition 在这条轴上的分量会被 Clip 的收回/伸出坐标覆盖，其余分量不变。伸叉多为水平方向。")]
         [InspectorLabel("一级货叉伸缩轴")]
         [FormerlySerializedAs("m_forkAxisLocal")]
         [SerializeField] private Vector3 m_primaryForkAxisLocal = Vector3.forward;
@@ -82,13 +82,13 @@ namespace NonsensicalKit.ScriptAnimation
         [FormerlySerializedAs("m_forkSpeed")]
         [SerializeField] private float m_primaryForkSpeed = 0.8f;
 
-        [Tooltip("行驶位的本地轴坐标；采样只改该轴分量，不是相对当前位置的增量。")]
-        [InspectorLabel("一级行驶位")]
+        [Tooltip("货叉缩回、可沿巷道行走时的本地轴坐标；采样只改该轴分量，不是相对当前位置的增量。")]
+        [InspectorLabel("一级收回坐标")]
         [FormerlySerializedAs("m_defaultForkTravelOffset")]
         [SerializeField] private float m_defaultPrimaryForkTravelOffset;
 
-        [Tooltip("插入货架 / 放货位的本地轴坐标。")]
-        [InspectorLabel("一级插入/放货位")]
+        [Tooltip("货叉伸进货格、对接托盘时的本地轴坐标。")]
+        [InspectorLabel("一级伸出坐标")]
         [FormerlySerializedAs("m_defaultForkPlaceOffset")]
         [SerializeField] private float m_defaultPrimaryForkPlaceOffset = 0.8f;
 
@@ -97,17 +97,17 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("二级货叉速度")]
         [SerializeField] private float m_secondaryForkSpeed = 0.8f;
 
-        [Tooltip("二级货叉相对父节点的行驶位本地轴坐标。")]
-        [InspectorLabel("二级行驶位")]
+        [Tooltip("二级货叉相对父节点、缩回时的本地轴坐标。")]
+        [InspectorLabel("二级收回坐标")]
         [SerializeField] private float m_defaultSecondaryForkTravelOffset;
 
-        [Tooltip("二级货叉相对父节点的插入/放货位本地轴坐标。")]
-        [InspectorLabel("二级插入/放货位")]
+        [Tooltip("二级货叉相对父节点、伸进货格时的本地轴坐标。")]
+        [InspectorLabel("二级伸出坐标")]
         [SerializeField] private float m_defaultSecondaryForkPlaceOffset = 0.8f;
 
         [Header("新增货叉 Clip 默认值 - 升降")]
-        [Tooltip("抬升量（米，增量）：升降轴相对货位高度向上抬升多少。取货切货后抬这么多再收回，放货先抬这么多、切货后降回货位高度。")]
-        [InspectorLabel("抬起量")]
+        [Tooltip("升降轴相对货位高度再向上抬多少（米，增量）。取货切货后抬这么多再收叉；放货先抬这么多，切货前降回货位高度。")]
+        [InspectorLabel("托货抬升量")]
         [FormerlySerializedAs("m_defaultPrimaryForkLiftOffset")]
         [FormerlySerializedAs("m_defaultForkLiftOffset")]
         [SerializeField] private float m_defaultLiftOffset = 0.3f;
