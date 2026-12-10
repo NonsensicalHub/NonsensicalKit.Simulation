@@ -16,7 +16,7 @@ internal sealed class WebGlWebBrowserBackend : IWebBrowserWebGlBackend
     {
         public RectTransform Rect;
         public string CanvasId;
-        public readonly Vector3[] Corners = new Vector3[2];
+        public Vector3[] Corners = new Vector3[2];
         public Vector3 Min;
         public Vector3 Max;
     }

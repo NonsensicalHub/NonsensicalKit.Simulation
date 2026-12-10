@@ -14,13 +14,25 @@ namespace NonsensicalKit.ScriptAnimation
         [InspectorLabel("移动速度")]
         [SerializeField] private float m_moveSpeed = 2f;
 
-        [Tooltip("新增 Clip 的默认转向时机：边走边转 / 先转后移 / 仅移动。坡度俯仰另由 Clip 的「贴合坡道俯仰」决定。")]
+        [Tooltip("新增 PathMove Clip 的默认转向时机（移动类型）：边走边转 / 先转后移 / 仅移动。坡度俯仰另由「贴合坡道俯仰」决定。")]
         [InspectorLabel("转向方式")]
         [SerializeField] private PathMoveMode m_moveMode = PathMoveMode.FaceWhileMove;
 
         [Tooltip("新增 Clip 时写入的默认旋转速度（度/秒）。")]
         [InspectorLabel("旋转速度")]
         [SerializeField] private float m_rotateSpeed = 90f;
+
+        [Tooltip("新增 PathMove / 弯道 Clip 时写入的默认反向行驶。")]
+        [InspectorLabel("反向行驶")]
+        [SerializeField] private bool m_reverseFacing;
+
+        [Tooltip("新增 PathMove Clip 时写入：目标朝向是否带坡度俯仰。开启后上坡抬头、下坡低头。")]
+        [InspectorLabel("贴合坡道俯仰")]
+        [SerializeField] private bool m_followMoveDirection;
+
+        [Tooltip("新增移动类 Clip 时写入：是否按估算时长自动同步 Clip。")]
+        [InspectorLabel("自动同步时长")]
+        [SerializeField] private bool m_autoSyncDuration = true;
 
         [Tooltip("新增 BezierCorner / BezierDualCorner / ReverseUTurn Clip 时写入的提前转弯距离。")]
         [InspectorLabel("提前转弯距离")]
@@ -65,6 +77,9 @@ namespace NonsensicalKit.ScriptAnimation
         public float EarlyTurnDistance => m_earlyTurnDistance;
         public float BackDistance => m_backDistance;
         public PathMoveMode MoveMode => m_moveMode;
+        public bool ReverseFacing => m_reverseFacing;
+        public bool FollowMoveDirection => m_followMoveDirection;
+        public bool AutoSyncDuration => m_autoSyncDuration;
         public bool RotateBeforeMove => m_moveMode == PathMoveMode.RotateThenMove;
         public Vector3 PathOffset => m_pathOffset;
 
@@ -297,6 +312,9 @@ namespace NonsensicalKit.ScriptAnimation
             data.MoveSpeed = m_moveSpeed;
             data.MoveMode = m_moveMode;
             data.RotateSpeed = m_rotateSpeed;
+            data.ReverseFacing = m_reverseFacing;
+            data.FollowMoveDirection = m_followMoveDirection;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
 
@@ -307,6 +325,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return;
 
             data.MoveSpeed = m_moveSpeed;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
 
@@ -317,6 +336,7 @@ namespace NonsensicalKit.ScriptAnimation
                 return;
 
             data.RotateSpeed = m_rotateSpeed;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.RotateCurve = CopyCurve(MoveCurve);
         }
 
@@ -329,6 +349,7 @@ namespace NonsensicalKit.ScriptAnimation
             data.ManeuverDistance = m_backDistance;
             data.MoveSpeed = m_moveSpeed;
             data.RotateSpeed = m_rotateSpeed;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
 
@@ -340,6 +361,8 @@ namespace NonsensicalKit.ScriptAnimation
 
             data.EarlyTurnDistance = m_earlyTurnDistance;
             data.MoveSpeed = m_moveSpeed;
+            data.ReverseFacing = m_reverseFacing;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
 
@@ -351,6 +374,8 @@ namespace NonsensicalKit.ScriptAnimation
 
             data.EarlyTurnDistance = m_earlyTurnDistance;
             data.MoveSpeed = m_moveSpeed;
+            data.ReverseFacing = m_reverseFacing;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
 
@@ -364,6 +389,8 @@ namespace NonsensicalKit.ScriptAnimation
             data.EarlyTurnDistance = m_earlyTurnDistance;
             data.MoveSpeed = m_moveSpeed;
             data.RotateSpeed = m_rotateSpeed;
+            data.ReverseFacing = m_reverseFacing;
+            data.AutoSyncDuration = m_autoSyncDuration;
             data.MoveCurve = CopyCurve(MoveCurve);
         }
     }

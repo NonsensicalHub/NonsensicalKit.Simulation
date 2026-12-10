@@ -617,6 +617,28 @@ namespace NonsensicalKit.ScriptAnimation.Tests
         }
 
         [Test]
+        public void PathMoveActor_ApplyClipDefaultsCopiesModeAndFacing()
+        {
+            PathMoveActor actor = CreateActor<PathMoveActor>("ClipDefaults");
+            SetPrivateField(actor, "m_moveMode", PathMoveMode.RotateThenMove);
+            SetPrivateField(actor, "m_reverseFacing", true);
+            SetPrivateField(actor, "m_followMoveDirection", true);
+            SetPrivateField(actor, "m_autoSyncDuration", false);
+
+            var path = new PathMoveClipData();
+            actor.ApplyClipDefaults(path);
+            Assert.AreEqual(PathMoveMode.RotateThenMove, path.MoveMode);
+            Assert.IsTrue(path.ReverseFacing);
+            Assert.IsTrue(path.FollowMoveDirection);
+            Assert.IsFalse(path.AutoSyncDuration);
+
+            var corner = new BezierCornerClipData();
+            actor.ApplyClipDefaults(corner);
+            Assert.IsTrue(corner.ReverseFacing);
+            Assert.IsFalse(corner.AutoSyncDuration);
+        }
+
+        [Test]
         public void StackerFork_LegacyClipDataGetsDefaultHold()
         {
             var data = new StackerForkClipData
