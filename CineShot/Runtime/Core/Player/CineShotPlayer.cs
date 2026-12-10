@@ -46,6 +46,8 @@ namespace CineShot.Core
 
         void OnDisable()
         {
+            if (m_Player != null)
+                m_Player.NotifyHidden();
             UnwatchDirectors();
         }
 
@@ -60,17 +62,26 @@ namespace CineShot.Core
 
         /// <summary>
         /// 无 Timeline 资产时 Play() 可能不发 played。只补 Idle/Holding → Playing，
-        /// 避免和 Released（导演仍在播）抢镜头。
+        /// 避免和 Released（导演仍在播）抢镜头。导演被关掉则放开运镜。
         /// </summary>
         void SyncFromDirectorState()
         {
             CineState state = m_Player.State;
+            if (state == CineState.Playing || state == CineState.Holding || state == CineState.BlendingIn)
+            {
+                PlayableDirector active = m_Player.ActiveDirector;
+                if (active == null || !active.isActiveAndEnabled)
+                {
+                    m_Player.NotifyHidden();
+                    return;
+                }
+            }
             if (state != CineState.Idle && state != CineState.Holding)
                 return;
             for (int i = 0; i < m_Watched.Count; i++)
             {
                 PlayableDirector director = m_Watched[i];
-                if (director != null && director.state == PlayState.Playing)
+                if (director != null && director.isActiveAndEnabled && director.state == PlayState.Playing)
                 {
                     m_Player.NotifyPlayed(director);
                     return;

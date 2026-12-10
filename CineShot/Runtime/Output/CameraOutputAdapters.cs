@@ -1,8 +1,10 @@
 using CineShot.Core;
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace CineShot.Output
 {
+    [Preserve]
     public sealed class AdapterCameraOutput : ICameraOutput
     {
         const int k_PlayingPriority = 100;
@@ -37,6 +39,28 @@ namespace CineShot.Output
             m_Writer.Priority = controlling ? k_PlayingPriority : m_IdlePriority;
         }
 
+        [Preserve]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void RegisterOnReload()
+        {
+            OutputBootstrap.Register();
+        }
+
+        [Preserve]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+        public static void RegisterAfterAssemblies()
+        {
+            OutputBootstrap.Register();
+        }
+
+        [Preserve]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        public static void RegisterBeforeScene()
+        {
+            OutputBootstrap.Register();
+        }
+
+        [Preserve]
         public static ICameraOutput CreateFromComponent(Component vcam)
         {
             if (vcam == null)

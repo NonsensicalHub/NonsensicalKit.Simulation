@@ -44,9 +44,9 @@ namespace CineShot.Editor
         public const string Rig =
             "绑定到 CineShotTrack。输出虚拟相机写运镜；游戏虚拟相机可空，打断/交还时混回。";
         public const string OutputVcam = "运镜位姿写入并在播放时接管主相机。拖带 CinemachineCamera（CM2 为 CinemachineVirtualCamera）的物体即可。";
-        public const string GameVcam = "可空。打断/交还、以及 CineShotPlayer.Stop 时混回这台相机的位姿。导演 Pause/Stop/播完不会交还。不填则直接交还控制，不做交权混合。不必是 Cinemachine 组件。";
+        public const string GameVcam = "可空。打断/交还、以及 CineShotPlayer.Stop(immediate: false) 时混回这台相机的位姿。导演 Stop/隐藏不会混到这里，以免压住其它相机。不填则直接交还控制，不做交权混合。不必是 Cinemachine 组件。";
         public const string MinDist = "机位与焦点目标的最小距离，防穿模。";
-        public const string Player = "也可只调 PlayableDirector.Play/Pause/Stop：开播接管运镜，Pause/Stop/播完定格最后一帧。Interrupt 暂停并交还游戏相机；Release 交还但时间轴继续走。";
+        public const string Player = "也可只调 PlayableDirector.Play/Pause/Stop：开播接管运镜，Pause 定格最后一帧，Stop/隐藏立刻关掉运镜相机（不混到游戏相机）。Interrupt 暂停并交还游戏相机；Release 交还但时间轴继续走。";
         public const string ShotAsset = "库级模板。场景目标在 Timeline 片段上绑，不在这里绑。";
         public const string Track = "绑定场景 CineShotRig。镜头混合在 Mixer 内完成。";
         public const string Easing = "混合快慢曲线。运行时查 65 点表，改类型或曲线后自动重建。";

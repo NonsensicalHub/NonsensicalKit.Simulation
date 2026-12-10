@@ -1,0 +1,14 @@
+<linker>
+  <!-- WebGL/IL2CPP：工厂只靠 RuntimeInitialize 挂上，Low 裁剪也会丢掉未直接引用的类型 -->
+  <assembly fullname="NonsensicalKit.CineShot.Output" preserve="all"/>
+  <assembly fullname="NonsensicalKit.CineShot.Output.URP" preserve="all"/>
+  <assembly fullname="Unity.Cinemachine">
+    <type fullname="Unity.Cinemachine.CinemachineTrack" preserve="all"/>
+    <type fullname="Unity.Cinemachine.CinemachineShot" preserve="all"/>
+    <type fullname="Unity.Cinemachine.CinemachineMixer" preserve="all"/>
+  </assembly>
+  <assembly fullname="Cinemachine">
+    <type fullname="Cinemachine.CinemachineTrack" preserve="all"/>
+    <type fullname="Cinemachine.CinemachineShot" preserve="all"/>
+  </assembly>
+</linker>

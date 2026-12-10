@@ -73,7 +73,30 @@ namespace CineShot.Tests
             yield return null;
             Assert.AreEqual(CineState.Playing, shotPlayer.Player.State);
             director.Stop();
-            Assert.AreEqual(CineState.Holding, shotPlayer.Player.State);
+            Assert.AreEqual(CineState.Idle, shotPlayer.Player.State);
+            Object.Destroy(timeline);
+            Object.Destroy(go);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CineShotPlayer_HideDirector_ReleasesCineCamera()
+        {
+            var go = new GameObject("CineHideDirector");
+            go.AddComponent<CineShotRig>();
+            var director = go.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<UnityEngine.Timeline.TimelineAsset>();
+            director.playableAsset = timeline;
+            director.extrapolationMode = DirectorWrapMode.Loop;
+            var shotPlayer = go.AddComponent<CineShotPlayer>();
+            yield return null;
+            director.Play();
+            yield return null;
+            Assert.AreEqual(CineState.Playing, shotPlayer.Player.State);
+            go.SetActive(false);
+            Assert.AreEqual(CineState.Idle, shotPlayer.Player.State);
+            go.SetActive(true);
             Object.Destroy(timeline);
             Object.Destroy(go);
             yield return null;

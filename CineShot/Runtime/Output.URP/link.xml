@@ -1,0 +1,3 @@
+<linker>
+  <assembly fullname="NonsensicalKit.CineShot.Output.URP" preserve="all"/>
+</linker>

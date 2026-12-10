@@ -228,20 +228,31 @@ namespace CineShot.Core
             m_State = CineState.Holding;
         }
 
-        /// <summary>Stop / 播完：定格最后一帧运镜，不交还游戏相机。</summary>
+        /// <summary>
+        /// Stop / 播完 / 导演被关掉：立刻放开运镜虚拟相机，不混到游戏相机，
+        /// 避免两台虚拟相机继续压场景里其它相机。
+        /// </summary>
         public void NotifyStopped(PlayableDirector director)
         {
             if (m_IgnoreDirectorEvents || director == null)
                 return;
-            if (m_State != CineState.Playing && m_State != CineState.Holding && m_State != CineState.BlendingIn)
+            if (m_State == CineState.Idle)
                 return;
             if (m_ActiveDirector != null && director != m_ActiveDirector)
                 return;
-            SetFollowedDirector(director);
-            if (m_Rig != null)
-                m_Rig.SetOutputSuppressed(false);
-            Output.SetControlling(true);
-            m_State = CineState.Holding;
+            RelinquishCamera(director.state == PlayState.Playing);
+        }
+
+        /// <summary>
+        /// 播放器或导演被隐藏：立刻放开运镜。导演若还在播，解开渲染相机轨以免占 Brain。
+        /// </summary>
+        public void NotifyHidden()
+        {
+            if (m_State == CineState.Idle)
+                return;
+            PlayableDirector dir = ActiveDirector;
+            bool stillPlaying = dir != null && dir.isActiveAndEnabled && dir.state == PlayState.Playing;
+            RelinquishCamera(stillPlaying);
         }
 
         public void Tick(float dt)
@@ -408,9 +419,6 @@ namespace CineShot.Core
 
         void EnterIdle(bool stopDirector)
         {
-            if (m_Rig != null)
-                m_Rig.SetOutputSuppressed(false);
-            Output.SetControlling(false);
             if (stopDirector)
             {
                 PlayableDirector dir = ActiveDirector;
@@ -421,7 +429,21 @@ namespace CineShot.Core
                     m_IgnoreDirectorEvents = false;
                 }
             }
-            SetCinemachineTracksDriving(ActiveDirector, true);
+            RelinquishCamera(false);
+        }
+
+        /// <summary>
+        /// 立刻关掉运镜输出，不插值到游戏相机。
+        /// <paramref name="unbindCameraTracks"/> 为 true 时解开 CinemachineTrack（导演还在播）；
+        /// 否则把绑定恢复回去。
+        /// </summary>
+        void RelinquishCamera(bool unbindCameraTracks)
+        {
+            if (m_Rig != null)
+                m_Rig.SetOutputSuppressed(false);
+            Output.SetControlling(false);
+            PlayableDirector dir = ActiveDirector;
+            SetCinemachineTracksDriving(dir, !unbindCameraTracks);
             m_HasResume = false;
             m_KeepDirectorPlaying = false;
             if (m_Rig != null)
@@ -465,7 +487,7 @@ namespace CineShot.Core
             m_CameraBindings.Clear();
             foreach (TrackAsset track in timeline.GetOutputTracks())
             {
-                if (track == null || track.GetType().Name != CinemachineTrackTypeName)
+                if (!IsCinemachineTrack(track))
                     continue;
                 m_CameraTracks.Add(track);
                 m_CameraBindings.Add(director.GetGenericBinding(track));
@@ -492,19 +514,37 @@ namespace CineShot.Core
             RebuildGraphPreserveTime(director);
         }
 
+        static bool IsCinemachineTrack(TrackAsset track)
+        {
+            if (track == null)
+                return false;
+            System.Type type = track.GetType();
+            if (type.Name == CinemachineTrackTypeName)
+                return true;
+            string full = type.FullName;
+            return full != null && full.IndexOf(CinemachineTrackTypeName, StringComparison.Ordinal) >= 0;
+        }
+
         void RebuildGraphPreserveTime(PlayableDirector director)
         {
-            if (director == null || !director.playableGraph.IsValid())
+            if (director == null || !director.isActiveAndEnabled || !director.playableGraph.IsValid())
                 return;
             double time = director.time;
             PlayState state = director.state;
             m_IgnoreDirectorEvents = true;
-            director.RebuildGraph();
-            director.time = time;
-            if (state == PlayState.Playing)
-                director.Play();
-            else
-                director.Evaluate();
+            try
+            {
+                director.RebuildGraph();
+                director.time = time;
+                if (state == PlayState.Playing)
+                    director.Play();
+                else
+                    director.Evaluate();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
             m_IgnoreDirectorEvents = false;
         }
 

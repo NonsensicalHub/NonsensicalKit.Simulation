@@ -2,7 +2,7 @@
 
 > 常驻、要短。不要整份读 `Docs/变更记录.md`。桌面方案原稿不是实现真相。给人看的用法：`Docs/使用说明.md`。
 
-最后维护：2026-12-10（跟 PlayableDirector 事件、播完定格运镜）
+最后维护：2026-12-10（WebGL Output 程序集 AlwaysLink）
 
 改 `CineShot/**` 或 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo/**` 时走这套文档。流程见 skill `dev-trace`。
 
@@ -23,13 +23,13 @@
 - Editor 里 `FindObjectsByType` / `FindFirstObjectByType` 必须包 `#if UNITY_2023_1_OR_NEWER`，否则用 `FindObjectsOfType` / `FindObjectOfType`。
 - Cinemachine 只允许出现在 `Runtime/Output` 和 `Runtime/Compat`（`CM_V3_OR_NEWER` / `CM_2_8_OR_NEWER`）。URP 只允许 `Runtime/Output.URP`。Unity Splines 只允许 Editor 且 `#if CINE_SPLINES`；运行时 Evaluate 禁止引用；仿真包不硬依赖 `com.unity.splines`。
 - **禁止** `CinemachineBrain.ManualUpdate`。编辑预览靠 `PushGameCamera` 直接摆 `Camera.main`。
-- Core 不认识 Cinemachine / URP：输出后端启动时注册到 `CineOutputFactory`。`AdapterCameraOutput.CreateFromComponent` 必须在同一物体上找虚拟相机，不能只 `as`。
+- Core 不认识 Cinemachine / URP：输出后端启动时注册到 `CineOutputFactory`。`AdapterCameraOutput.CreateFromComponent` 必须在同一物体上找虚拟相机，不能只 `as`。Player（含 WebGL）注册必须挂 `AfterAssembliesLoaded` / `BeforeSceneLoad`，不能只靠 `SubsystemRegistration` 或 Editor `InitializeOnLoad`。Output 程序集必须 `[assembly: AlwaysLinkAssembly]`，`RuntimeInitialize` 必须是 **public**（WebGL 默认 Low 裁剪只保 public 成员）。反射只能在程序集已经进包时补调 `Register`，不能把被裁掉的程序集变回来。
 - Mixer 只收集输入；播放模式在 `CineShotRig.LateUpdate`（order 80）再采样、求解、提交。细节与测试锁在 `Docs/当前/管线.md`、`Docs/决策/001-混轨晚于目标采样.md`。
 - `SolverMath.Anchor` 只认跟随，不回退注视。目标采样按 (实例, 偏移) 分槽，不要改回共用一个槽。
 - 焦点嵌在 `ShotAsset` / `ShotOverride`，没有独立焦点资产。`DofMode.Off` ≠ 焦点模式「无」。
 - `CinePlayer.Play(shot, t)` 总是从 t 开始并丢弃续播点；续播只走 `Resume`。`CineShotPlayer` 不因 `Play` 重建状态机。
 - `Interrupt` 暂停导演并记住时间；`Release` 不暂停，画面交还游戏相机。`Resume` 从游戏相机混回运镜（打断回到打断点，交还混到当前播放头），不要闪现。交还时按类型名解绑导演上的 `CinemachineTrack`（不 mute 资产），Core 不引用 Cinemachine。
-- `CineShotPlayer` 听绑定本 Rig 的 `PlayableDirector.played/paused/stopped`。业务可用 `director.Play()` 开播。`Pause`/`Stop`/播完定格运镜最后一帧（运镜虚拟相机仍 enabled、优先级 100），不交还游戏相机。从游戏相机再 `Play` 要混入。不自动 Pause/Stop 其它导演。Mixer 只让 `Rig.ActiveDirector` 写机位。
+- `CineShotPlayer` 听绑定本 Rig 的 `PlayableDirector.played/paused/stopped`。业务可用 `director.Play()` 开播。`Pause` 定格运镜最后一帧。`Stop` / 播完 / 导演或播放器被隐藏：立刻关掉运镜虚拟相机（恢复空闲优先级），不混到游戏相机，避免运镜和游戏相机压住场景里其它相机。从游戏相机再 `Play` 要混入。不自动 Pause/Stop 其它导演。Mixer 只让 `Rig.ActiveDirector` 写机位。
 - 改播放语义必须同步 Scene 预览。Scene GUI 禁止每帧 `QueuePlayerLoopUpdate` / `ApplyPreview`。
 - 操作 Unity 只用 MCP 的 `unity_*`。未要求不 commit；临时截图/日志同轮删除。
 
