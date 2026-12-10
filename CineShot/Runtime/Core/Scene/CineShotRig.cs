@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace CineShot.Core
 {
@@ -16,8 +17,12 @@ namespace CineShot.Core
         readonly FocusRequest[] m_FocusBuffer = new FocusRequest[8];
         ICameraOutput m_Output = NullCameraOutput.Instance;
         IFocusOutput m_FocusOutput = NullFocusOutput.Instance;
+        PlayableDirector m_ActiveDirector;
         CameraPose m_LastPose = CameraPose.Identity;
+        CameraPose m_BlendFrom = CameraPose.Identity;
         bool m_HasPose;
+        bool m_HasBlendFrom;
+        bool m_SuppressOutput;
         struct SampleSlot
         {
             public int Id;
@@ -38,6 +43,17 @@ namespace CineShot.Core
         public ShotAsset ActiveShot { get { return m_ActiveShot; } }
         public Component OutputVcam { get { return m_OutputVcam; } }
         public Component GameVcam { get { return m_GameVcam; } }
+        public PlayableDirector ActiveDirector { get { return m_ActiveDirector; } }
+
+        public void SetActiveDirector(PlayableDirector director)
+        {
+            m_ActiveDirector = director;
+        }
+
+        public void SetGameVcam(Component vcam)
+        {
+            m_GameVcam = vcam;
+        }
         public CineGizmoColors GizmoColors
         {
             get
@@ -75,6 +91,7 @@ namespace CineShot.Core
             m_Output = NullCameraOutput.Instance;
             m_HasPose = false;
             m_ActiveShot = null;
+            m_ActiveDirector = null;
             System.Array.Clear(m_LookSlots, 0, m_LookSlots.Length);
             System.Array.Clear(m_FollowSlots, 0, m_FollowSlots.Length);
             ClearLiveFrame();
@@ -226,6 +243,8 @@ namespace CineShot.Core
 
             m_LastPose = finalPose;
             m_HasPose = true;
+            if (m_SuppressOutput)
+                return;
             m_Output.Apply(in finalPose);
 
             var settings = focusSettings;
@@ -270,18 +289,59 @@ namespace CineShot.Core
             get { return m_GameVcam != null && m_HasPose; }
         }
 
-        public void BlendToGameCamera(float k)
+        public void SetOutputSuppressed(bool suppressed)
         {
-            if (!CanBlendToGameCamera)
+            m_SuppressOutput = suppressed;
+        }
+
+        /// <summary>记下当前画面位姿，作为交还给游戏相机的混合起点。不改 m_LastPose（仍表示运镜求解）。</summary>
+        public void BeginHandoffBlend()
+        {
+            CameraPose from = m_HasPose ? m_LastPose : CameraPose.Identity;
+            if (m_OutputVcam != null)
+            {
+                from.Position = m_OutputVcam.transform.position;
+                from.Rotation = m_OutputVcam.transform.rotation;
+            }
+            m_BlendFrom = from;
+            m_HasBlendFrom = true;
+        }
+
+        /// <summary>记下游戏虚拟相机当前位姿，作为接回运镜的混合起点。</summary>
+        public void CaptureBlendFromGameCamera()
+        {
+            if (m_GameVcam == null)
                 return;
             Transform gameTr = m_GameVcam.transform;
             if (gameTr == null)
                 return;
-            CameraPose blended = m_LastPose;
-            blended.Position = Vector3.Lerp(m_LastPose.Position, gameTr.position, k);
-            blended.Rotation = Quaternion.Slerp(m_LastPose.Rotation, gameTr.rotation, k);
+            CameraPose from = m_HasPose ? m_LastPose : CameraPose.Identity;
+            from.Position = gameTr.position;
+            from.Rotation = gameTr.rotation;
+            m_BlendFrom = from;
+            m_HasBlendFrom = true;
+        }
+
+        public void BlendToGameCamera(float k)
+        {
+            if (m_GameVcam == null)
+                return;
+            Transform gameTr = m_GameVcam.transform;
+            if (gameTr == null)
+                return;
+            CameraPose from = m_HasBlendFrom ? m_BlendFrom : m_LastPose;
+            CameraPose to = from;
+            to.Position = gameTr.position;
+            to.Rotation = gameTr.rotation;
+            CameraPose blended = CameraPose.Lerp(from, to, k);
             m_Output.Apply(in blended);
-            m_LastPose = blended;
+        }
+
+        public void BlendToSolvedPose(float k)
+        {
+            CameraPose from = m_HasBlendFrom ? m_BlendFrom : m_LastPose;
+            CameraPose blended = CameraPose.Lerp(from, m_LastPose, k);
+            m_Output.Apply(in blended);
         }
 
         public void SetControlling(bool controlling)

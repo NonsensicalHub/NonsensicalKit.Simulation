@@ -42,11 +42,11 @@ namespace CineShot.Editor
         public const string DofBlades = "仅散景：光圈叶片数，影响散景多边形轮廓。";
         public const string DofCoc = "超焦距模式用的弥散圈（米），全画幅常用 0.00003。越小算出的超焦距越远。";
         public const string Rig =
-            "绑定到 CineShotTrack。输出虚拟相机写运镜；游戏虚拟相机可空，打断时交还。";
+            "绑定到 CineShotTrack。输出虚拟相机写运镜；游戏虚拟相机可空，打断/交还时混回。";
         public const string OutputVcam = "运镜位姿写入并在播放时接管主相机。拖带 CinemachineCamera（CM2 为 CinemachineVirtualCamera）的物体即可。";
-        public const string GameVcam = "可空。打断/停止时混回这台相机的位姿。不填则直接交还控制，不做交权混合。不必是 Cinemachine 组件。";
+        public const string GameVcam = "可空。打断/交还、以及 CineShotPlayer.Stop 时混回这台相机的位姿。导演 Pause/Stop/播完不会交还。不填则直接交还控制，不做交权混合。不必是 Cinemachine 组件。";
         public const string MinDist = "机位与焦点目标的最小距离，防穿模。";
-        public const string Player = "代码调用 Play / Interrupt / Resume / Stop 控制播放、打断、续播、停止。";
+        public const string Player = "也可只调 PlayableDirector.Play/Pause/Stop：开播接管运镜，Pause/Stop/播完定格最后一帧。Interrupt 暂停并交还游戏相机；Release 交还但时间轴继续走。";
         public const string ShotAsset = "库级模板。场景目标在 Timeline 片段上绑，不在这里绑。";
         public const string Track = "绑定场景 CineShotRig。镜头混合在 Mixer 内完成。";
         public const string Easing = "混合快慢曲线。运行时查 65 点表，改类型或曲线后自动重建。";
@@ -272,7 +272,7 @@ namespace CineShot.Editor
             serializedObject.Update();
             CineHelp.Prop(CineTips.Player, serializedObject.FindProperty("m_Director"), CineGuiContent.Get("Timeline 导演"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Rig"), CineGuiContent.Get("运镜绑定"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DefaultInterruptBlend"), CineGuiContent.Get("默认打断混合时长（秒）"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DefaultInterruptBlend"), CineGuiContent.Get("默认交权混合时长（秒）"));
             serializedObject.ApplyModifiedProperties();
 
             var player = (CineShotPlayer)target;
@@ -292,6 +292,9 @@ namespace CineShot.Editor
                 case CineState.Playing: return "播放中";
                 case CineState.PausedResumable: return "已打断可续播";
                 case CineState.BlendingOut: return "交权混合中";
+                case CineState.Released: return "已交还可接回";
+                case CineState.BlendingIn: return "接回混合中";
+                case CineState.Holding: return "定格运镜";
                 default: return state.ToString();
             }
         }

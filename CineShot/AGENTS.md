@@ -2,7 +2,7 @@
 
 > 常驻、要短。不要整份读 `Docs/变更记录.md`。桌面方案原稿不是实现真相。给人看的用法：`Docs/使用说明.md`。
 
-最后维护：2026-12-02（Agent 文档拆成约束 / 当前 / 变更记录）
+最后维护：2026-12-10（跟 PlayableDirector 事件、播完定格运镜）
 
 改 `CineShot/**` 或 `Assets/NonsensicalSamples/NonsensicalKit.Simulation/CineDemo/**` 时走这套文档。流程见 skill `dev-trace`。
 
@@ -28,6 +28,8 @@
 - `SolverMath.Anchor` 只认跟随，不回退注视。目标采样按 (实例, 偏移) 分槽，不要改回共用一个槽。
 - 焦点嵌在 `ShotAsset` / `ShotOverride`，没有独立焦点资产。`DofMode.Off` ≠ 焦点模式「无」。
 - `CinePlayer.Play(shot, t)` 总是从 t 开始并丢弃续播点；续播只走 `Resume`。`CineShotPlayer` 不因 `Play` 重建状态机。
+- `Interrupt` 暂停导演并记住时间；`Release` 不暂停，画面交还游戏相机。`Resume` 从游戏相机混回运镜（打断回到打断点，交还混到当前播放头），不要闪现。交还时按类型名解绑导演上的 `CinemachineTrack`（不 mute 资产），Core 不引用 Cinemachine。
+- `CineShotPlayer` 听绑定本 Rig 的 `PlayableDirector.played/paused/stopped`。业务可用 `director.Play()` 开播。`Pause`/`Stop`/播完定格运镜最后一帧（运镜虚拟相机仍 enabled、优先级 100），不交还游戏相机。从游戏相机再 `Play` 要混入。不自动 Pause/Stop 其它导演。Mixer 只让 `Rig.ActiveDirector` 写机位。
 - 改播放语义必须同步 Scene 预览。Scene GUI 禁止每帧 `QueuePlayerLoopUpdate` / `ApplyPreview`。
 - 操作 Unity 只用 MCP 的 `unity_*`。未要求不 commit；临时截图/日志同轮删除。
 
