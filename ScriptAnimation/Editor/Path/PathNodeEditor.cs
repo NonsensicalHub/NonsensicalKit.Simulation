@@ -8,9 +8,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     [CustomEditor(typeof(PathNode))]
     public sealed class PathNodeEditor : UnityEditor.Editor
     {
-        /// <summary>路径编辑对方节点（编辑器会话内共用，切换选中节点时保留）。</summary>
-        private static PathNode s_pairNode;
-
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -28,7 +25,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
             var node = (PathNode)target;
             DrawNodeActions(node);
-            DrawPathEditWithPair(node);
             DrawFeatureSection();
 
             serializedObject.ApplyModifiedProperties();
@@ -59,51 +55,6 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             {
                 if (GUILayout.Button("打开所属路网图", GUILayout.Height(22f)))
                     PathNetworkGraphWindow.Open(node.Network);
-            }
-        }
-
-        void DrawPathEditWithPair(PathNode node)
-        {
-            EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("路径编辑（相对另一节点）", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox(
-                "本节点为一方，再指定对方节点后，可对两点间最短路径做单向改写或断开；若有直接连线，可在中点插入新节点。",
-                MessageType.None);
-
-            s_pairNode = (PathNode)EditorGUILayout.ObjectField(
-                new GUIContent("对方节点"),
-                s_pairNode,
-                typeof(PathNode),
-                true);
-
-            bool canEdit = node.Network != null &&
-                           s_pairNode != null &&
-                           s_pairNode != node;
-
-            using (new EditorGUI.DisabledScope(!canEdit))
-            {
-                EditorGUILayout.BeginHorizontal();
-                if (GUILayout.Button("本节点 → 对方（单向）", GUILayout.Height(24f)))
-                {
-                    PathNetworkEditActions.ApplyShortestPathOneWay(node.Network, node, s_pairNode);
-                }
-
-                if (GUILayout.Button("对方 → 本节点（单向）", GUILayout.Height(24f)))
-                {
-                    PathNetworkEditActions.ApplyShortestPathOneWay(node.Network, s_pairNode, node);
-                }
-
-                EditorGUILayout.EndHorizontal();
-
-                if (GUILayout.Button("断开最短连线", GUILayout.Height(24f)))
-                {
-                    PathNetworkEditActions.ApplyDisconnectShortestPath(node.Network, node, s_pairNode);
-                }
-
-                if (GUILayout.Button("在两点间插入节点", GUILayout.Height(24f)))
-                {
-                    PathNetworkEditActions.ApplyInsertNodeBetween(node.Network, node, s_pairNode);
-                }
             }
 
             if (node.Network == null)

@@ -95,6 +95,35 @@ namespace NonsensicalKit.ScriptAnimation.Tests
         }
 
         [Test]
+        public void PathMove_RelativeOffsetShiftsEveryPoint()
+        {
+            PathNetwork network = CreateNetwork();
+            PathNode start = CreateNode(network.transform, "A", new Vector3(0f, 1f, 0f));
+            PathNode mid = CreateNode(network.transform, "B", new Vector3(2f, 1f, 0f));
+            PathNode end = CreateNode(network.transform, "C", new Vector3(2f, 1f, 3f));
+            start.Connect(mid);
+            mid.Connect(end);
+            network.CollectNodesFromChildren();
+
+            var data = new PathMoveClipData
+            {
+                RelativeOffset = new Vector3(0.5f, -0.25f, 1f),
+                DestinationOffset = new Vector3(0f, 0f, 0.1f)
+            };
+            Vector3 actorOffset = new Vector3(10f, 0f, 0f);
+
+            var points = new List<Vector3>();
+            Assert.IsTrue(PathMoveSampler.TryResolveWorldPoints(
+                network, start, end, data, points, actorOffset));
+            Assert.AreEqual(3, points.Count);
+
+            Vector3 shift = data.RelativeOffset + actorOffset;
+            Assert.AreEqual(new Vector3(0f, 1f, 0f) + shift, points[0]);
+            Assert.AreEqual(new Vector3(2f, 1f, 0f) + shift, points[1]);
+            Assert.AreEqual(new Vector3(2f, 1f, 3f) + data.DestinationOffset + shift, points[2]);
+        }
+
+        [Test]
         public void OneWayEdges_AreNotTraversableBackward()
         {
             PathNetwork network = CreateNetwork();

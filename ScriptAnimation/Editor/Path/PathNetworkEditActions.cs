@@ -144,6 +144,23 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             PathNetworkGraphWindow.NotifyNetworkChanged(network);
         }
 
+        public static void SwapPathEditEndpoints(SerializedObject serializedObject)
+        {
+            if (serializedObject == null)
+                return;
+
+            serializedObject.Update();
+            var startProp = serializedObject.FindProperty("m_pathEditStart");
+            var goalProp = serializedObject.FindProperty("m_pathEditGoal");
+            if (startProp == null || goalProp == null)
+                return;
+
+            var tmp = startProp.objectReferenceValue;
+            startProp.objectReferenceValue = goalProp.objectReferenceValue;
+            goalProp.objectReferenceValue = tmp;
+            serializedObject.ApplyModifiedProperties();
+        }
+
         public static void ApplyShortestPathOneWay(PathNetwork network, PathNode start, PathNode goal)
         {
             Undo.RegisterFullObjectHierarchyUndo(network.gameObject, "Make Shortest Path One-Way");

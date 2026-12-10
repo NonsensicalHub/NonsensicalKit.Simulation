@@ -113,7 +113,7 @@ Clip 能力摘要
 -------------
 PathMove
   - ExposedReference：Network / StartNode / EndNode
-  - 沿路网 A* 折线移动；可覆盖移动/旋转速度、DestinationOffset；Actor 可设 PathOffset
+  - 沿路网 A* 折线移动；可覆盖移动/旋转速度、RelativeOffset（整条路径平移）、DestinationOffset（仅终点）；Actor 可设 PathOffset
   - 转向方式：边走边转 / 先转后移 / 只移不转（侧移等，朝向保持进入 Clip 时的值）；只决定转向时机
   - 贴合坡道俯仰：单独开关，决定目标朝向是否带坡度（上坡抬头 / 下坡低头）；关闭时压平到水平只转 yaw。与转向方式是两个正交维度
   - 特种机动（同轨混排）：RotateClip / ThreePointTurnClip / BezierCornerClip / ReverseUTurnClip

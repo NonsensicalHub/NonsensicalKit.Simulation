@@ -34,7 +34,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         {
             var network = (PathNetwork)target;
             EditorGUILayout.HelpBox(
-                "先收集子节点，再按邻近自动连边。改线和插入节点在路网图里做。",
+                "先收集子节点，再按邻近自动连边。最短路径改写、断开和插入节点在路网图里做。",
                 MessageType.None);
 
             if (GUILayout.Button("收集子节点", GUILayout.Height(24f)))

@@ -25,6 +25,10 @@ namespace NonsensicalKit.ScriptAnimation
                 s_segRotDur = new float[count];
         }
 
+        /// <summary>
+        /// 解析路径世界坐标。每个点叠加 Actor <paramref name="pathOffset"/> 与 Clip <see cref="PathMoveClipData.RelativeOffset"/>；
+        /// 终点再叠加 <see cref="PathMoveClipData.DestinationOffset"/>。
+        /// </summary>
         public static bool TryResolveWorldPoints(
             PathNetwork network,
             PathNode startNode,
@@ -60,10 +64,11 @@ namespace NonsensicalKit.ScriptAnimation
             if (data.DestinationOffset.sqrMagnitude > 1e-12f)
                 worldPoints[worldPoints.Count - 1] += data.DestinationOffset;
 
-            if (pathOffset.sqrMagnitude > 1e-12f)
+            Vector3 offset = pathOffset + data.RelativeOffset;
+            if (offset.sqrMagnitude > 1e-12f)
             {
                 for (int i = 0; i < worldPoints.Count; i++)
-                    worldPoints[i] += pathOffset;
+                    worldPoints[i] += offset;
             }
 
             FilterPausesByTurnAngle(worldPoints, pauseDurations);

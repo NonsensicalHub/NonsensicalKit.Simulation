@@ -26,7 +26,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 hash = Mix(hash, Id(start));
                 hash = Mix(hash, Id(end));
                 Vector3 destination = clip.Data != null ? clip.Data.DestinationOffset : default;
+                Vector3 relative = clip.Data != null ? clip.Data.RelativeOffset : default;
                 hash = Mix(hash, destination);
+                hash = Mix(hash, relative);
                 hash = Mix(hash, actor != null ? actor.PathOffset : default);
                 hash = Mix(hash, HashNetwork(network));
                 return hash;

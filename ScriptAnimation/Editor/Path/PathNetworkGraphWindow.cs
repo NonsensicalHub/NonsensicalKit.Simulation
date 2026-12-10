@@ -6,8 +6,8 @@ using UnityEngine;
 namespace NonsensicalKit.ScriptAnimation.Editor
 {
     /// <summary>
-    /// 路网配置窗口：整网收集/连边，以及正交三视图可视化。
-    /// 单节点路径编辑（单向、断开、插点）在 PathNode Inspector 中进行。
+    /// 路网配置窗口：整网收集/连边、路径改写，以及正交三视图可视化。
+    /// 单向改写、断开最短连线、插点在本窗口配置，不在单节点 Inspector 里做。
     /// </summary>
     public class PathNetworkGraphWindow : EditorWindow
     {
@@ -31,6 +31,9 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         private static readonly Color IsolatedFill = new Color(0.28f, 0.28f, 0.3f, 1f);
         private static readonly Color ConnectFromFill = new Color(0.18f, 0.55f, 0.28f, 1f);
         private static readonly Color SelectedNodeFill = new Color(0.55f, 0.42f, 0.16f, 1f);
+        private static readonly Color PathEditStartFill = new Color(0.22f, 0.62f, 0.32f, 1f);
+        private static readonly Color PathEditGoalFill = new Color(0.72f, 0.28f, 0.28f, 1f);
+        private static readonly Color PathEditEdgeColor = new Color(0.95f, 0.55f, 0.2f, 1f);
         private static readonly Color BoxFill = new Color(0.35f, 0.7f, 1f, 0.12f);
         private static readonly Color BoxOutline = new Color(0.45f, 0.8f, 1f, 0.85f);
         private static readonly Color AxisLabelColor = new Color(0.78f, 0.82f, 0.86f, 0.9f);
@@ -47,6 +50,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         private GUIStyle _axisLabelStyle;
 
         private PathNetwork _network;
+        private SerializedObject _networkSO;
         private Vector2 _configScroll;
         private Vector2 _pan;
         private float _zoom = 8f;
@@ -60,6 +64,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         private readonly HashSet<int> _selectedNodeIds = new HashSet<int>();
         private readonly List<GraphEdge> _edges = new List<GraphEdge>(128);
         private readonly List<PathNode> _nodes = new List<PathNode>(128);
+        private readonly List<PathNode> _pathEditPreview = new List<PathNode>(32);
+        private readonly HashSet<long> _pathEditEdgeKeys = new HashSet<long>();
         private readonly List<Vector2> _nodeLocals = new List<Vector2>(128);
         private readonly Dictionary<int, Vector2> _nodeLocalById = new Dictionary<int, Vector2>(128);
 
@@ -117,10 +123,16 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 return;
 
             _network = network;
+            RefreshSerializedObject();
             _fitPending = true;
             ClearInteraction(clearConnect: true);
             RebuildCache();
             Repaint();
+        }
+
+        private void RefreshSerializedObject()
+        {
+            _networkSO = _network != null ? new SerializedObject(_network) : null;
         }
 
         private void OnEnable()
@@ -130,6 +142,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             Selection.selectionChanged += OnEditorSelectionChanged;
             Undo.undoRedoPerformed += OnUndoRedo;
             TryBindFromSelection();
+            RefreshSerializedObject();
         }
 
         private void OnDisable()
@@ -154,6 +167,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
         private void OnUndoRedo()
         {
+            RefreshSerializedObject();
             InvalidateCache();
             EnsureCache();
             Repaint();
@@ -200,6 +214,8 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             else
             {
                 DrawNodeManagementSection();
+                EditorGUILayout.Space(6f);
+                DrawPathEditSection();
             }
 
             EditorGUILayout.EndScrollView();
@@ -243,6 +259,130 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 PathNetworkEditActions.CheckReachabilityHealth(_network);
                 Repaint();
             }
+        }
+
+        private void DrawPathEditSection()
+        {
+            EditorGUILayout.LabelField("路径编辑", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                "在图上点节点后设为起点/终点，再对两点间最短路径做单向改写或断开；相邻两点可在中点插入节点。",
+                MessageType.None);
+
+            if (_networkSO == null)
+                RefreshSerializedObject();
+            if (_networkSO == null)
+                return;
+
+            _networkSO.Update();
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(_networkSO.FindProperty("m_pathEditStart"), new GUIContent("起点"));
+            EditorGUILayout.PropertyField(_networkSO.FindProperty("m_pathEditGoal"), new GUIContent("终点"));
+            if (EditorGUI.EndChangeCheck())
+            {
+                _networkSO.ApplyModifiedProperties();
+                RebuildPathEditPreview();
+                Repaint();
+            }
+            else
+            {
+                _networkSO.ApplyModifiedProperties();
+            }
+
+            PathNode selectedNode = GetSingleSelectedNode();
+            EditorGUILayout.BeginHorizontal();
+            using (new EditorGUI.DisabledScope(selectedNode == null))
+            {
+                if (GUILayout.Button("选中 → 起点"))
+                    SetPathEditEndpoint("m_pathEditStart", selectedNode);
+                if (GUILayout.Button("选中 → 终点"))
+                    SetPathEditEndpoint("m_pathEditGoal", selectedNode);
+            }
+
+            EditorGUILayout.EndHorizontal();
+
+            bool canEditPath = _network.PathEditStart != null &&
+                               _network.PathEditGoal != null &&
+                               _network.PathEditStart != _network.PathEditGoal;
+
+            EditorGUILayout.BeginHorizontal();
+            using (new EditorGUI.DisabledScope(!canEditPath))
+            {
+                if (GUILayout.Button("最短路径设为单向", GUILayout.Height(26f)))
+                {
+                    PathNetworkEditActions.ApplyShortestPathOneWay(
+                        _network, _network.PathEditStart, _network.PathEditGoal);
+                    RebuildCache();
+                    Repaint();
+                }
+
+                if (GUILayout.Button("交换并设为单向", GUILayout.Height(26f)))
+                {
+                    PathNetworkEditActions.SwapPathEditEndpoints(_networkSO);
+                    PathNetworkEditActions.ApplyShortestPathOneWay(
+                        _network, _network.PathEditStart, _network.PathEditGoal);
+                    RebuildCache();
+                    Repaint();
+                }
+            }
+
+            EditorGUILayout.EndHorizontal();
+
+            using (new EditorGUI.DisabledScope(!canEditPath))
+            {
+                if (GUILayout.Button("断开最短连线", GUILayout.Height(26f)))
+                {
+                    PathNetworkEditActions.ApplyDisconnectShortestPath(
+                        _network, _network.PathEditStart, _network.PathEditGoal);
+                    RebuildCache();
+                    Repaint();
+                }
+
+                if (GUILayout.Button("在两点间插入节点", GUILayout.Height(26f)))
+                {
+                    PathNetworkEditActions.ApplyInsertNodeBetween(
+                        _network, _network.PathEditStart, _network.PathEditGoal);
+                    RebuildCache();
+                    Repaint();
+                }
+            }
+        }
+
+        private void SetPathEditEndpoint(string propertyName, PathNode node)
+        {
+            if (_networkSO == null || node == null)
+                return;
+
+            _networkSO.Update();
+            var prop = _networkSO.FindProperty(propertyName);
+            if (prop == null)
+                return;
+
+            prop.objectReferenceValue = node;
+            _networkSO.ApplyModifiedProperties();
+            RebuildPathEditPreview();
+            Repaint();
+        }
+
+        private PathNode GetSingleSelectedNode()
+        {
+            if (_selectedNodeIds.Count == 1)
+            {
+                for (int i = 0; i < _nodes.Count; i++)
+                {
+                    var node = _nodes[i];
+                    if (node != null && _selectedNodeIds.Contains(node.GetInstanceID()))
+                        return node;
+                }
+            }
+
+            var active = Selection.activeGameObject;
+            if (active == null)
+                return null;
+
+            var fromSelection = active.GetComponent<PathNode>();
+            if (fromSelection == null || _network == null || fromSelection.Network != _network)
+                return null;
+            return fromSelection;
         }
 
         private void DrawToolbar()
@@ -326,7 +466,7 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         private void DrawHint()
         {
             EditorGUILayout.LabelField(
-                "三视图切换俯角正视/侧视 · 中键/Alt+左键平移 · 滚轮缩放 · 空处拖拽框选连线 · Delete 删除 · 从节点拖到另一节点连边 · 右键菜单改方向",
+                "三视图切换俯角正视/侧视 · 点选节点后在左侧设为起终点 · 中键/Alt+左键平移 · 滚轮缩放 · 空处拖拽框选连线 · Delete 删除 · 从节点拖到另一节点连边 · 右键菜单改方向",
                 EditorStyles.miniLabel);
         }
 
@@ -334,8 +474,18 @@ namespace NonsensicalKit.ScriptAnimation.Editor
         {
             string connect = _connectFrom != null ? $" · 连接起点 {_connectFrom.name}" : string.Empty;
             string hover = _hoverNode != null ? $" · 悬停 {_hoverNode.name}" : string.Empty;
+            string pathEdit = string.Empty;
+            if (_network != null && (_network.PathEditStart != null || _network.PathEditGoal != null))
+            {
+                string startName = _network.PathEditStart != null ? _network.PathEditStart.name : "?";
+                string goalName = _network.PathEditGoal != null ? _network.PathEditGoal.name : "?";
+                pathEdit = $" · 编辑路径 {startName} → {goalName}";
+                if (_pathEditPreview.Count >= 2)
+                    pathEdit += $" ({_pathEditPreview.Count} 点)";
+            }
+
             EditorGUILayout.LabelField(
-                $"{GetViewPlaneLabel()} · 节点 {_nodes.Count} · 连线 {_edges.Count} · 已选边 {_selectedEdgeKeys.Count} · 缩放 {_zoom:0.0} px/m{connect}{hover}",
+                $"{GetViewPlaneLabel()} · 节点 {_nodes.Count} · 连线 {_edges.Count} · 已选边 {_selectedEdgeKeys.Count} · 缩放 {_zoom:0.0} px/m{pathEdit}{connect}{hover}",
                 EditorStyles.miniLabel);
         }
 
@@ -682,14 +832,17 @@ namespace NonsensicalKit.ScriptAnimation.Editor
 
                 bool selected = _selectedEdgeKeys.Contains(edge.Key);
                 bool hovered = _hasHoverEdge && _hoverEdge.Key == edge.Key && _dragMode != DragMode.BoxSelect;
+                bool pathEdit = _pathEditEdgeKeys.Contains(edge.Key);
 
                 Color color = edge.IsBidirectional ? EdgeColor : OneWayColor;
+                if (pathEdit)
+                    color = PathEditEdgeColor;
                 if (hovered)
                     color = HoverEdgeColor;
                 if (selected)
                     color = SelectedEdgeColor;
 
-                float width = selected ? 5f : hovered ? 4f : 2.4f;
+                float width = selected ? 5f : pathEdit ? 4.4f : hovered ? 4f : 2.4f;
                 Handles.color = color;
                 Handles.DrawAAPolyLine(width, a, b);
 
@@ -717,19 +870,27 @@ namespace NonsensicalKit.ScriptAnimation.Editor
                 bool connectFrom = _connectFrom == node;
                 bool hovered = _hoverNode == node;
                 bool isolated = node.Neighbors == null || node.Neighbors.Count == 0;
+                bool pathStart = _network != null && node == _network.PathEditStart;
+                bool pathGoal = _network != null && node == _network.PathEditGoal;
 
                 Color fill = isolated ? IsolatedFill : NodeFill;
                 if (selected)
                     fill = SelectedNodeFill;
+                if (pathStart)
+                    fill = PathEditStartFill;
+                if (pathGoal)
+                    fill = PathEditGoalFill;
                 if (connectFrom)
                     fill = ConnectFromFill;
 
                 Handles.color = fill;
                 Handles.DrawSolidDisc(p, Vector3.forward, NodeRadius);
-                Handles.color = hovered || selected || connectFrom ? Color.white : NodeOutline;
+                Handles.color = hovered || selected || connectFrom || pathStart || pathGoal
+                    ? Color.white
+                    : NodeOutline;
                 Handles.DrawWireDisc(p, Vector3.forward, NodeRadius);
 
-                if (_showLabels || hovered || selected || connectFrom)
+                if (_showLabels || hovered || selected || connectFrom || pathStart || pathGoal)
                 {
                     var labelRect = new Rect(p.x - 70f, p.y + NodeRadius + 1f, 140f, 16f);
                     GUI.Label(labelRect, node.name, labelStyle);
@@ -1160,7 +1321,10 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             InvalidateNodeLocals();
             _cacheDirty = false;
             if (_network == null)
+            {
+                RebuildPathEditPreview();
                 return;
+            }
 
             var source = _network.Nodes;
             var seenEdges = new HashSet<long>();
@@ -1196,6 +1360,32 @@ namespace NonsensicalKit.ScriptAnimation.Editor
             }
 
             PruneInvalidSelection();
+            RebuildPathEditPreview();
+        }
+
+        private void RebuildPathEditPreview()
+        {
+            _pathEditPreview.Clear();
+            _pathEditEdgeKeys.Clear();
+            if (_network == null)
+                return;
+
+            var start = _network.PathEditStart;
+            var goal = _network.PathEditGoal;
+            if (start == null || goal == null || start == goal)
+                return;
+
+            if (!_network.TryFindUndirectedPath(start, goal, _pathEditPreview) || _pathEditPreview.Count < 2)
+                return;
+
+            for (int i = 0; i < _pathEditPreview.Count - 1; i++)
+            {
+                var a = _pathEditPreview[i];
+                var b = _pathEditPreview[i + 1];
+                if (a == null || b == null)
+                    continue;
+                _pathEditEdgeKeys.Add(MakeEdgeKey(a, b));
+            }
         }
 
         private void EnsureNodeLocals()

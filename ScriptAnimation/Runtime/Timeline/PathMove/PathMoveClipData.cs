@@ -10,6 +10,10 @@ namespace NonsensicalKit.ScriptAnimation
     [Serializable]
     public class PathMoveClipData
     {
+        [Tooltip("加到路径每个位置上，整条路径沿该向量平移。默认 (0,0,0) 不偏移。")]
+        [InspectorLabel("相对偏移")]
+        public Vector3 RelativeOffset;
+
         [InspectorLabel("终点偏移")]
         public Vector3 DestinationOffset;
 
