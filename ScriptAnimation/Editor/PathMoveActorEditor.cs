@@ -6,13 +6,16 @@ namespace NonsensicalKit.ScriptAnimation.Editor
     [CustomEditor(typeof(PathMoveActor), true)]
     public class PathMoveActorEditor : UnityEditor.Editor
     {
-        static bool s_showClipDefaults;
+        static bool s_showClipDefaults = true;
 
         static readonly string[] ClipDefaultFields =
         {
             "m_moveSpeed",
             "m_moveMode",
             "m_rotateSpeed",
+            "m_reverseFacing",
+            "m_followMoveDirection",
+            "m_autoSyncDuration",
             "m_earlyTurnDistance",
             "m_backDistance",
             "m_moveCurve",
