@@ -226,6 +226,9 @@ namespace CineShot.Samples
                 case CineState.Playing: return "播放中";
                 case CineState.PausedResumable: return "已打断可续播";
                 case CineState.BlendingOut: return "交权混合中";
+                case CineState.Released: return "已交还可接回";
+                case CineState.BlendingIn: return "接回混合中";
+                case CineState.Holding: return "定格运镜";
                 default: return state.ToString();
             }
         }

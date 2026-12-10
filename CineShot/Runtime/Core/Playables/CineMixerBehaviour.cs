@@ -13,6 +13,10 @@ namespace CineShot.Core
             if (rig == null)
                 return;
 
+            var director = playable.GetGraph().GetResolver() as PlayableDirector;
+            if (rig.ActiveDirector != null && director != null && director != rig.ActiveDirector)
+                return;
+
             m_Rig = rig;
             rig.BeginLiveFrame();
             float dt = info.deltaTime;
@@ -73,8 +77,14 @@ namespace CineShot.Core
 
         public override void OnGraphStop(Playable playable)
         {
-            if (m_Rig != null)
-                m_Rig.ClearLiveFrame();
+            if (m_Rig == null)
+                return;
+            PlayableDirector director = null;
+            if (playable.GetGraph().IsValid())
+                director = playable.GetGraph().GetResolver() as PlayableDirector;
+            if (m_Rig.ActiveDirector != null && director != null && director != m_Rig.ActiveDirector)
+                return;
+            m_Rig.ClearLiveFrame();
         }
     }
 }
