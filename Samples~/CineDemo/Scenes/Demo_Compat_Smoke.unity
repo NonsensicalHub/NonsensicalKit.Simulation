@@ -187,7 +187,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_OutputVcam: {fileID: 2067846617}
-  m_GameVcam: {fileID: 1859323921}
   m_FocusProfile: {fileID: 0}
   m_MinTargetDistance: 0.35
   m_FallbackCamera: {fileID: 477183286}

@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Playables;
-using UnityEngine.Timeline;
 
 namespace CineShot.Core
 {
@@ -20,23 +18,16 @@ namespace CineShot.Core
     public sealed class CinePlayer
     {
         const float DefaultBlend = 0.35f;
-        const string CinemachineTrackTypeName = "CinemachineTrack";
 
         readonly ICameraOutput m_FixedOutput;
         readonly PlayableDirector m_Director;
         readonly CineShotRig m_Rig;
-        readonly List<TrackAsset> m_CameraTracks = new List<TrackAsset>();
-        readonly List<UnityEngine.Object> m_CameraBindings = new List<UnityEngine.Object>();
         CineState m_State = CineState.Idle;
-        float m_BlendRemaining;
-        float m_BlendTotal;
         double m_ResumePoint;
         bool m_HasResume;
         bool m_KeepDirectorPlaying;
-        bool m_CameraTracksDriving = true;
         bool m_IgnoreDirectorEvents;
         PlayableDirector m_ActiveDirector;
-        PlayableDirector m_UnboundDirector;
         ShotAsset m_CurrentShot;
 
         public event Action<ShotAsset, ShotAsset> OnShotChanged;
@@ -76,26 +67,14 @@ namespace CineShot.Core
             }
         }
 
-        bool FromGameCamera
-        {
-            get
-            {
-                return m_State == CineState.Idle || m_State == CineState.Released
-                    || m_State == CineState.PausedResumable;
-            }
-        }
-
         /// <summary>从 startTime 开播。任何状态都可调用，会丢弃续播点；要接着打断处播用 <see cref="Resume"/>。</summary>
         public bool Play(ShotAsset shot, double startTime)
         {
-            bool blendIn = FromGameCamera;
             m_HasResume = false;
             m_KeepDirectorPlaying = false;
             m_IgnoreDirectorEvents = true;
-            EnterPlaying(shot, startTime, blendIn);
+            EnterPlaying(shot, startTime, false);
             m_IgnoreDirectorEvents = false;
-            if (blendIn)
-                BeginBlendIn(DefaultBlend, false);
             return true;
         }
 
@@ -112,7 +91,7 @@ namespace CineShot.Core
             EnterIdle(true);
         }
 
-        /// <summary>交还画面并暂停导演，记住当前位置。续播从打断点开始。</summary>
+        /// <summary>关掉运镜并暂停导演，记住当前位置。续播从打断点开始。</summary>
         public bool Interrupt(float blendSeconds)
         {
             if (m_State == CineState.Idle)
@@ -152,7 +131,7 @@ namespace CineShot.Core
             return true;
         }
 
-        /// <summary>交还画面但导演继续走。续播从游戏相机混到当时的播放头，不闪回打断点。</summary>
+        /// <summary>关掉运镜相机但导演继续走。续播跟当时的播放头，不闪回打断点。</summary>
         public bool Release(float blendSeconds)
         {
             if (m_State == CineState.Idle)
@@ -169,10 +148,7 @@ namespace CineShot.Core
             return true;
         }
 
-        /// <summary>
-        /// 接回运镜。打断过则从打断点播；<see cref="Release"/> 过则跟当前播放头。
-        /// 画面从游戏相机混到运镜位姿，避免闪现。
-        /// </summary>
+        /// <summary>再启用运镜相机。打断过则从打断点播；<see cref="Release"/> 过则跟当前播放头。</summary>
         public bool Resume(float blendSeconds = -1f)
         {
             if (m_State == CineState.Released)
@@ -192,27 +168,21 @@ namespace CineShot.Core
             m_HasResume = true;
         }
 
-        public void RestoreTimelineCameraTracks()
-        {
-            SetCinemachineTracksDriving(ActiveDirector, true);
-        }
-
-        /// <summary>PlayableDirector.played：不改 time、不再 Play。从游戏相机来则混入。</summary>
+        /// <summary>PlayableDirector.played：不改 time、不再 Play。启用运镜相机。</summary>
         public void NotifyPlayed(PlayableDirector director)
         {
             if (m_IgnoreDirectorEvents || director == null)
                 return;
-            bool blendIn = FromGameCamera;
             m_HasResume = false;
             m_KeepDirectorPlaying = false;
             SetFollowedDirector(director);
-            if (blendIn)
-                BeginBlendIn(DefaultBlend, false);
-            else
-                TakeOverLive(director);
+            TakeOverLive();
         }
 
-        /// <summary>PlayableDirector.paused：运镜冻在当前帧，继续占画面。</summary>
+        /// <summary>
+        /// PlayableDirector.paused：播放头还在 CineShot 片段上才定格运镜。
+        /// 片尾 Hold / 片段已结束：立刻关掉运镜相机，不定格最后一帧。
+        /// </summary>
         public void NotifyPaused(PlayableDirector director)
         {
             if (m_IgnoreDirectorEvents || director == null)
@@ -222,6 +192,11 @@ namespace CineShot.Core
             if (m_ActiveDirector != null && director != m_ActiveDirector)
                 return;
             SetFollowedDirector(director);
+            if (DirectorReachedEnd(director) || (m_Rig != null && m_Rig.LiveFrameEmpty))
+            {
+                RelinquishCamera();
+                return;
+            }
             if (m_Rig != null)
                 m_Rig.SetOutputSuppressed(false);
             Output.SetControlling(true);
@@ -229,8 +204,7 @@ namespace CineShot.Core
         }
 
         /// <summary>
-        /// Stop / 播完 / 导演被关掉：立刻放开运镜虚拟相机，不混到游戏相机，
-        /// 避免两台虚拟相机继续压场景里其它相机。
+        /// Stop / 播完 / 导演被关掉：立刻关掉运镜虚拟相机。
         /// </summary>
         public void NotifyStopped(PlayableDirector director)
         {
@@ -240,23 +214,21 @@ namespace CineShot.Core
                 return;
             if (m_ActiveDirector != null && director != m_ActiveDirector)
                 return;
-            RelinquishCamera(director.state == PlayState.Playing);
+            RelinquishCamera();
         }
 
-        /// <summary>
-        /// 播放器或导演被隐藏：立刻放开运镜。导演若还在播，解开渲染相机轨以免占 Brain。
-        /// </summary>
+        /// <summary>播放器或导演被隐藏：立刻关掉运镜。不改 Timeline 上的 CinemachineTrack 绑定。</summary>
         public void NotifyHidden()
         {
             if (m_State == CineState.Idle)
                 return;
-            PlayableDirector dir = ActiveDirector;
-            bool stillPlaying = dir != null && dir.isActiveAndEnabled && dir.state == PlayState.Playing;
-            RelinquishCamera(stillPlaying);
+            RelinquishCamera();
         }
 
         public void Tick(float dt)
         {
+            SyncControllingToLiveClips();
+
             if (m_State == CineState.Playing || m_State == CineState.Released || m_State == CineState.BlendingIn
                 || (m_State == CineState.BlendingOut && m_KeepDirectorPlaying))
             {
@@ -278,6 +250,38 @@ namespace CineShot.Core
                 TickBlendIn(dt);
         }
 
+        /// <summary>
+        /// 播放中但没有活跃 CineShot 片段：关掉运镜输出，避免锁在最后一帧。
+        /// </summary>
+        void SyncControllingToLiveClips()
+        {
+            if (m_Rig == null || !m_Rig.HasLiveFrame)
+                return;
+            if (m_State == CineState.Holding && m_Rig.LiveClipCount <= 0)
+            {
+                RelinquishCamera();
+                return;
+            }
+            if (m_State != CineState.Playing)
+                return;
+            if (m_Rig.LiveClipCount <= 0)
+                Output.SetControlling(false);
+            else if (!m_Rig.OutputSuppressed)
+                Output.SetControlling(true);
+        }
+
+        static bool DirectorReachedEnd(PlayableDirector director)
+        {
+            if (director == null)
+                return false;
+            if (director.extrapolationMode == DirectorWrapMode.Loop)
+                return false;
+            double duration = director.duration;
+            if (double.IsInfinity(duration) || duration <= 1e-8)
+                return director.time <= 1e-8;
+            return director.time >= duration - 1e-5;
+        }
+
         void SetFollowedDirector(PlayableDirector director)
         {
             m_ActiveDirector = director;
@@ -285,11 +289,10 @@ namespace CineShot.Core
                 m_Rig.SetActiveDirector(director);
         }
 
-        void TakeOverLive(PlayableDirector director)
+        void TakeOverLive()
         {
             if (m_Rig != null)
                 m_Rig.SetOutputSuppressed(false);
-            SetCinemachineTracksDriving(director, true);
             Output.SetControlling(true);
             m_State = CineState.Playing;
         }
@@ -303,10 +306,7 @@ namespace CineShot.Core
             if (m_Rig != null)
                 m_Rig.SetOutputSuppressed(suppressOutput);
             if (!suppressOutput)
-            {
-                SetCinemachineTracksDriving(m_Director, true);
                 Output.SetControlling(true);
-            }
             if (m_Director != null)
             {
                 m_Director.time = time;
@@ -317,19 +317,16 @@ namespace CineShot.Core
             RaiseShotChanged(old, m_CurrentShot);
         }
 
+        /// <summary>
+        /// 关掉运镜虚拟相机。不改优先级，不在输出相机上插值位姿。
+        /// <paramref name="seconds"/> 保留兼容，不再驱动交权。
+        /// </summary>
         void BeginBlend(float seconds, bool keepResume, bool pauseDirector)
         {
-            if (m_Rig == null || !m_Rig.CanBlendToGameCamera)
-                seconds = 0f;
-            m_BlendTotal = Mathf.Max(0f, seconds);
-            m_BlendRemaining = m_BlendTotal;
             if (!keepResume)
                 m_HasResume = false;
             if (m_Rig != null)
-            {
-                m_Rig.BeginHandoffBlend();
-                m_Rig.SetOutputSuppressed(true);
-            }
+                m_Rig.SetOutputSuppressed(false);
             PlayableDirector dir = ActiveDirector;
             if (pauseDirector && dir != null && dir.state == PlayState.Playing)
             {
@@ -337,28 +334,24 @@ namespace CineShot.Core
                 dir.Pause();
                 m_IgnoreDirectorEvents = false;
             }
-            m_State = CineState.BlendingOut;
-            if (m_BlendTotal <= 0f)
-                Tick(0f);
+            Output.SetControlling(false);
+            if (m_KeepDirectorPlaying)
+                m_State = CineState.Released;
+            else if (m_HasResume)
+                m_State = CineState.PausedResumable;
+            else
+                EnterIdle(true);
         }
 
+        /// <summary>
+        /// 启用运镜虚拟相机。不改优先级。
+        /// </summary>
         void BeginBlendIn(float seconds, bool rewindToResume)
         {
-            if (seconds < 0f)
-                seconds = DefaultBlend;
-            if (m_Rig == null || m_Rig.GameVcam == null)
-                seconds = 0f;
-            m_BlendTotal = Mathf.Max(0f, seconds);
-            m_BlendRemaining = m_BlendTotal;
             PlayableDirector dir = ActiveDirector;
             if (m_Rig != null)
-            {
-                m_Rig.CaptureBlendFromGameCamera();
-                m_Rig.SetOutputSuppressed(true);
-                m_Rig.BlendToSolvedPose(0f);
-            }
+                m_Rig.SetOutputSuppressed(false);
             Output.SetControlling(true);
-            SetCinemachineTracksDriving(dir, true);
             if (rewindToResume && dir != null)
             {
                 m_IgnoreDirectorEvents = true;
@@ -367,23 +360,12 @@ namespace CineShot.Core
                 dir.Play();
                 m_IgnoreDirectorEvents = false;
             }
-            m_State = CineState.BlendingIn;
-            if (m_BlendTotal <= 0f)
-                Tick(0f);
+            m_KeepDirectorPlaying = false;
+            m_State = CineState.Playing;
         }
 
         void TickBlendOut(float dt)
         {
-            if (m_Rig == null || !m_Rig.CanBlendToGameCamera)
-                m_BlendRemaining = 0f;
-            m_BlendRemaining -= dt;
-            float k = m_BlendTotal > 0f ? 1f - Mathf.Clamp01(m_BlendRemaining / m_BlendTotal) : 1f;
-            if (m_Rig != null)
-                m_Rig.BlendToGameCamera(k);
-            if (m_BlendRemaining > 0f)
-                return;
-
-            SetCinemachineTracksDriving(ActiveDirector, false);
             Output.SetControlling(false);
             if (m_KeepDirectorPlaying)
             {
@@ -400,19 +382,9 @@ namespace CineShot.Core
 
         void TickBlendIn(float dt)
         {
-            if (m_Rig != null && !m_Rig.HasPose && m_BlendTotal > 0f)
-            {
-                m_Rig.BlendToSolvedPose(0f);
-                return;
-            }
-            m_BlendRemaining -= dt;
-            float k = m_BlendTotal > 0f ? 1f - Mathf.Clamp01(m_BlendRemaining / m_BlendTotal) : 1f;
-            if (m_Rig != null)
-                m_Rig.BlendToSolvedPose(k);
-            if (m_BlendRemaining > 0f)
-                return;
             if (m_Rig != null)
                 m_Rig.SetOutputSuppressed(false);
+            Output.SetControlling(true);
             m_KeepDirectorPlaying = false;
             m_State = CineState.Playing;
         }
@@ -429,21 +401,15 @@ namespace CineShot.Core
                     m_IgnoreDirectorEvents = false;
                 }
             }
-            RelinquishCamera(false);
+            RelinquishCamera();
         }
 
-        /// <summary>
-        /// 立刻关掉运镜输出，不插值到游戏相机。
-        /// <paramref name="unbindCameraTracks"/> 为 true 时解开 CinemachineTrack（导演还在播）；
-        /// 否则把绑定恢复回去。
-        /// </summary>
-        void RelinquishCamera(bool unbindCameraTracks)
+        /// <summary>立刻关掉运镜输出。不改 Timeline 绑定，不 RebuildGraph。</summary>
+        void RelinquishCamera()
         {
             if (m_Rig != null)
                 m_Rig.SetOutputSuppressed(false);
             Output.SetControlling(false);
-            PlayableDirector dir = ActiveDirector;
-            SetCinemachineTracksDriving(dir, !unbindCameraTracks);
             m_HasResume = false;
             m_KeepDirectorPlaying = false;
             if (m_Rig != null)
@@ -451,101 +417,6 @@ namespace CineShot.Core
             m_ActiveDirector = null;
             RaiseFinished();
             m_State = CineState.Idle;
-        }
-
-        void SetCinemachineTracksDriving(PlayableDirector director, bool driving)
-        {
-            if (director == null)
-            {
-                m_CameraTracksDriving = driving;
-                return;
-            }
-
-            if (driving)
-            {
-                if (m_UnboundDirector == director)
-                    RestoreCameraTracks(director);
-                m_CameraTracksDriving = true;
-                return;
-            }
-
-            if (!m_CameraTracksDriving && m_UnboundDirector == director)
-                return;
-            UnbindCameraTracks(director);
-            m_CameraTracksDriving = false;
-        }
-
-        void UnbindCameraTracks(PlayableDirector director)
-        {
-            var timeline = director.playableAsset as TimelineAsset;
-            if (timeline == null)
-            {
-                m_UnboundDirector = director;
-                return;
-            }
-            m_CameraTracks.Clear();
-            m_CameraBindings.Clear();
-            foreach (TrackAsset track in timeline.GetOutputTracks())
-            {
-                if (!IsCinemachineTrack(track))
-                    continue;
-                m_CameraTracks.Add(track);
-                m_CameraBindings.Add(director.GetGenericBinding(track));
-                director.SetGenericBinding(track, null);
-            }
-            m_UnboundDirector = director;
-            if (m_CameraTracks.Count > 0)
-                RebuildGraphPreserveTime(director);
-        }
-
-        void RestoreCameraTracks(PlayableDirector director)
-        {
-            int n = m_CameraTracks.Count;
-            for (int i = 0; i < n; i++)
-            {
-                TrackAsset track = m_CameraTracks[i];
-                if (track == null)
-                    continue;
-                director.SetGenericBinding(track, m_CameraBindings[i]);
-            }
-            m_CameraTracks.Clear();
-            m_CameraBindings.Clear();
-            m_UnboundDirector = null;
-            RebuildGraphPreserveTime(director);
-        }
-
-        static bool IsCinemachineTrack(TrackAsset track)
-        {
-            if (track == null)
-                return false;
-            System.Type type = track.GetType();
-            if (type.Name == CinemachineTrackTypeName)
-                return true;
-            string full = type.FullName;
-            return full != null && full.IndexOf(CinemachineTrackTypeName, StringComparison.Ordinal) >= 0;
-        }
-
-        void RebuildGraphPreserveTime(PlayableDirector director)
-        {
-            if (director == null || !director.isActiveAndEnabled || !director.playableGraph.IsValid())
-                return;
-            double time = director.time;
-            PlayState state = director.state;
-            m_IgnoreDirectorEvents = true;
-            try
-            {
-                director.RebuildGraph();
-                director.time = time;
-                if (state == PlayState.Playing)
-                    director.Play();
-                else
-                    director.Evaluate();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogException(ex);
-            }
-            m_IgnoreDirectorEvents = false;
         }
 
         void RaiseShotChanged(ShotAsset oldShot, ShotAsset newShot)

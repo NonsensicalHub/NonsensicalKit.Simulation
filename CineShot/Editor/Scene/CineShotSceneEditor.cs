@@ -137,6 +137,8 @@ namespace CineShot.Editor
         static object s_HookedTimelineState;
         static PropertyInfo s_InspectedSequenceTime;
         static PropertyInfo s_TimelineStateProp;
+        static PropertyInfo s_PreviewModeProp;
+        static PropertyInfo s_IgnorePreviewProp;
         static Type s_GameViewType;
         static UnityEngine.Object[] s_GameViews;
         static double s_GameViewsTime;
@@ -228,6 +230,12 @@ namespace CineShot.Editor
                 MatchPointEditState.Clear(true);
 
             TryHookTimelineButton();
+            if (!IsTimelineScenePreviewing())
+            {
+                Release();
+                return;
+            }
+
             var ctx = BuildContext();
             if (ctx == null)
             {
@@ -1635,6 +1643,36 @@ namespace CineShot.Editor
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Timeline 真正在预览场景时才接管运镜相机。关掉预览后必须把运镜相机设回未启用。
+        /// <c>previewMode</c> 在 ignorePreview（播放模式 / 资产关掉 scenePreview）时恒为 true，不能单看它。
+        /// </summary>
+        static bool IsTimelineScenePreviewing()
+        {
+            if (s_TimelineStateProp == null)
+                s_TimelineStateProp = typeof(TimelineEditor).GetProperty("state", BindingFlags.NonPublic | BindingFlags.Static);
+            if (s_TimelineStateProp == null)
+                return false;
+            object state = s_TimelineStateProp.GetValue(null, null);
+            if (state == null)
+                return false;
+            Type type = state.GetType();
+            if (s_IgnorePreviewProp == null)
+                s_IgnorePreviewProp = type.GetProperty("ignorePreview", BindingFlags.Instance | BindingFlags.Public);
+            if (s_PreviewModeProp == null)
+                s_PreviewModeProp = type.GetProperty("previewMode", BindingFlags.Instance | BindingFlags.Public);
+            if (s_IgnorePreviewProp != null)
+            {
+                object ignore = s_IgnorePreviewProp.GetValue(state, null);
+                if (ignore is bool && (bool)ignore)
+                    return false;
+            }
+            if (s_PreviewModeProp == null)
+                return false;
+            object preview = s_PreviewModeProp.GetValue(state, null);
+            return preview is bool && (bool)preview;
         }
 
         static void TryHookTimelineButton()

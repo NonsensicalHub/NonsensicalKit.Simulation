@@ -85,6 +85,8 @@ namespace CineShot.Core
             if (m_Rig.ActiveDirector != null && director != null && director != m_Rig.ActiveDirector)
                 return;
             m_Rig.ClearLiveFrame();
+            if (!Application.isPlaying)
+                m_Rig.SetControlling(false);
         }
     }
 }

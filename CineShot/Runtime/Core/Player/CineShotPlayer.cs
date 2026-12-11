@@ -89,12 +89,6 @@ namespace CineShot.Core
             }
         }
 
-        void OnDestroy()
-        {
-            if (m_Player != null)
-                m_Player.RestoreTimelineCameraTracks();
-        }
-
         public bool Play(double startTime = 0.0)
         {
             if (m_Rig != null)
@@ -107,7 +101,7 @@ namespace CineShot.Core
             EnsurePlayer().Stop(immediate);
         }
 
-        /// <summary>交还游戏相机并暂停 Timeline。续播从打断点开始。</summary>
+        /// <summary>关掉运镜相机并暂停 Timeline。续播从打断点开始。</summary>
         public bool Interrupt(float blendSeconds = -1f)
         {
             if (blendSeconds < 0f)
@@ -115,7 +109,7 @@ namespace CineShot.Core
             return EnsurePlayer().Interrupt(blendSeconds);
         }
 
-        /// <summary>交还游戏相机，Timeline 继续走。续播混到当时的播放头，不闪现。</summary>
+        /// <summary>关掉运镜相机，Timeline 继续走。续播跟当时的播放头。</summary>
         public bool Release(float blendSeconds = -1f)
         {
             if (blendSeconds < 0f)
@@ -123,7 +117,7 @@ namespace CineShot.Core
             return EnsurePlayer().Release(blendSeconds);
         }
 
-        /// <summary>从游戏相机混回运镜。打断过则回到打断点；交还过则跟当前播放头。</summary>
+        /// <summary>再启用运镜相机。打断过则回到打断点；交还过则跟当前播放头。</summary>
         public bool Resume(float blendSeconds = -1f)
         {
             if (blendSeconds < 0f)

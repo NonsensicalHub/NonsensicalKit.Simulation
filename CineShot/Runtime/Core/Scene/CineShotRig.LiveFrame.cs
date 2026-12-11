@@ -63,6 +63,10 @@ namespace CineShot.Core
         bool m_HasLatch;
         double m_HeldOverlap;
 
+        public bool HasLiveFrame { get { return m_HasLive; } }
+        public int LiveClipCount { get { return m_LiveCount; } }
+        public bool LiveFrameEmpty { get { return m_HasLive && m_LiveCount <= 0; } }
+
         public void BeginLiveFrame()
         {
             m_LiveCount = 0;

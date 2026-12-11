@@ -3498,7 +3498,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_OutputVcam: {fileID: 286449092}
-  m_GameVcam: {fileID: 2068844547}
   m_MinTargetDistance: 0.35
 --- !u!320 &1492800206
 PlayableDirector:

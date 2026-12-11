@@ -9,7 +9,6 @@ namespace CineShot.Core
     public sealed partial class CineShotRig : MonoBehaviour
     {
         [SerializeField] Component m_OutputVcam;
-        [SerializeField] Component m_GameVcam;
         [SerializeField] float m_MinTargetDistance = 0.35f;
         [SerializeField] CineGizmoColors m_GizmoColors = CineGizmoColors.Default;
 
@@ -19,9 +18,7 @@ namespace CineShot.Core
         IFocusOutput m_FocusOutput = NullFocusOutput.Instance;
         PlayableDirector m_ActiveDirector;
         CameraPose m_LastPose = CameraPose.Identity;
-        CameraPose m_BlendFrom = CameraPose.Identity;
         bool m_HasPose;
-        bool m_HasBlendFrom;
         bool m_SuppressOutput;
         struct SampleSlot
         {
@@ -42,7 +39,6 @@ namespace CineShot.Core
         public bool HasPose { get { return m_HasPose; } }
         public ShotAsset ActiveShot { get { return m_ActiveShot; } }
         public Component OutputVcam { get { return m_OutputVcam; } }
-        public Component GameVcam { get { return m_GameVcam; } }
         public PlayableDirector ActiveDirector { get { return m_ActiveDirector; } }
 
         public void SetActiveDirector(PlayableDirector director)
@@ -50,10 +46,6 @@ namespace CineShot.Core
             m_ActiveDirector = director;
         }
 
-        public void SetGameVcam(Component vcam)
-        {
-            m_GameVcam = vcam;
-        }
         public CineGizmoColors GizmoColors
         {
             get
@@ -284,64 +276,11 @@ namespace CineShot.Core
             m_FocusOutput.Apply(in state, in settings);
         }
 
-        public bool CanBlendToGameCamera
-        {
-            get { return m_GameVcam != null && m_HasPose; }
-        }
+        public bool OutputSuppressed { get { return m_SuppressOutput; } }
 
         public void SetOutputSuppressed(bool suppressed)
         {
             m_SuppressOutput = suppressed;
-        }
-
-        /// <summary>记下当前画面位姿，作为交还给游戏相机的混合起点。不改 m_LastPose（仍表示运镜求解）。</summary>
-        public void BeginHandoffBlend()
-        {
-            CameraPose from = m_HasPose ? m_LastPose : CameraPose.Identity;
-            if (m_OutputVcam != null)
-            {
-                from.Position = m_OutputVcam.transform.position;
-                from.Rotation = m_OutputVcam.transform.rotation;
-            }
-            m_BlendFrom = from;
-            m_HasBlendFrom = true;
-        }
-
-        /// <summary>记下游戏虚拟相机当前位姿，作为接回运镜的混合起点。</summary>
-        public void CaptureBlendFromGameCamera()
-        {
-            if (m_GameVcam == null)
-                return;
-            Transform gameTr = m_GameVcam.transform;
-            if (gameTr == null)
-                return;
-            CameraPose from = m_HasPose ? m_LastPose : CameraPose.Identity;
-            from.Position = gameTr.position;
-            from.Rotation = gameTr.rotation;
-            m_BlendFrom = from;
-            m_HasBlendFrom = true;
-        }
-
-        public void BlendToGameCamera(float k)
-        {
-            if (m_GameVcam == null)
-                return;
-            Transform gameTr = m_GameVcam.transform;
-            if (gameTr == null)
-                return;
-            CameraPose from = m_HasBlendFrom ? m_BlendFrom : m_LastPose;
-            CameraPose to = from;
-            to.Position = gameTr.position;
-            to.Rotation = gameTr.rotation;
-            CameraPose blended = CameraPose.Lerp(from, to, k);
-            m_Output.Apply(in blended);
-        }
-
-        public void BlendToSolvedPose(float k)
-        {
-            CameraPose from = m_HasBlendFrom ? m_BlendFrom : m_LastPose;
-            CameraPose blended = CameraPose.Lerp(from, m_LastPose, k);
-            m_Output.Apply(in blended);
         }
 
         public void SetControlling(bool controlling)

@@ -7,15 +7,11 @@ namespace CineShot.Output
     [Preserve]
     public sealed class AdapterCameraOutput : ICameraOutput
     {
-        const int k_PlayingPriority = 100;
-
         readonly ILensWriter m_Writer;
-        readonly int m_IdlePriority;
 
         public AdapterCameraOutput(ILensWriter writer)
         {
             m_Writer = writer;
-            m_IdlePriority = writer.Priority;
         }
 
         public void Apply(in CameraPose pose)
@@ -36,7 +32,6 @@ namespace CineShot.Output
         public void SetControlling(bool controlling)
         {
             m_Writer.SetEnabled(controlling);
-            m_Writer.Priority = controlling ? k_PlayingPriority : m_IdlePriority;
         }
 
         [Preserve]
